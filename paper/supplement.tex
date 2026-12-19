@@ -1,344 +1,527 @@
-\documentclass[journal]{IEEEtran}
-% SPS manuscript rule: 10-point, double-column, single-spaced, margins of at least 1 inch on all sides
-\usepackage[letterpaper,margin=1in]{geometry}
+\documentclass[10pt,journal,onecolumn]{IEEEtran}
+\usepackage[letterpaper,margin=0.9in]{geometry}
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{adjustbox}
 \usepackage{multirow}
 \usepackage{xcolor}
-\usepackage{algorithm}
-\usepackage{algpseudocode}
+\usepackage{placeins}
 \usepackage{xr}
-\externaldocument[M-]{paper}
+\usepackage{url}
+\externaldocument[M-]{access_paper}
 \newcommand{\ffpp}{FF\texttt{++}}
 \renewcommand{\thesection}{S\arabic{section}}
-\renewcommand{\topfraction}{0.9}
-\renewcommand{\dbltopfraction}{0.9}
-\renewcommand{\textfraction}{0.07}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
 \renewcommand{\floatpagefraction}{0.85}
-\renewcommand{\dblfloatpagefraction}{0.85}
-\setcounter{topnumber}{3}
-\setcounter{dbltopnumber}{2}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-% figures, tables and equations continue the numbering of the main paper (SPS supplemental-material rule)
-\setcounter{figure}{4}
-\setcounter{table}{8}
-\setcounter{algorithm}{2}
-\setcounter{equation}{6}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
 \begin{document}
-\title{Supplementary Material for\\ Protecting Generalization in Continually Updated Deepfake Detectors}
+\title{Supplementary Material for\\ Evaluating Genuine Sample Alignment for Protecting Cross-Dataset Generalization in Continually Updated Deepfake Detectors}
 \author{Naren~Medarametla, Ramineni~Durga~Sai~Sumanth, and~Kowsigan~M}
-\markboth{Supplementary material}{Medarametla \MakeLowercase{\textit{et al.}}: Protecting Generalization in Continually Updated Deepfake Detectors}
+\markboth{Supplementary Material}{Medarametla \MakeLowercase{\textit{et al.}}: Evaluating Genuine Sample Alignment in Deepfake Detectors}
 \maketitle
 
-This document collects development results and secondary analyses that are summarized in the main paper. Figures, tables and equations are numbered consecutively with the main paper; section numbers with the prefix S refer to this document. All numbers are produced by the released analysis scripts.
+\section{Registration and Protocol Provenance}
+\label{sec:s1}
+Table~\ref{tab:s1_provenance} records the chronology, local SHA-256 registration hashes (stored on the local filesystem without an independent timestamping service), and exact split between planned hypotheses and descriptive or post hoc analyses across every stage of the study.
 
-\section{Development comparison}
-Development used the released GenD checkpoint, the development splits and three seeds (main paper, Section~\ref{M-sec:setup}). Table~\ref{tab:dev} and Fig.~\ref{fig:dev} report the comparison that selected the configuration later confirmed on sealed data.
-
-\begin{table}[t]
-\caption{Development results (released GenD, development splits with 8 frames per video, three seeds). FSh: FaceShifter probe AUROC after all updates, mean and [min, max] over seeds.}
-\label{tab:dev}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.6pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-Method & FSh & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
-\midrule
-No update & 84.85 & 97.20 & \textendash & \textendash & 95.0 \\
-Seq.\ FT & 77.06 [76.44, 77.39] & 97.78 & 0.79 & 2.10 & 79.9 \\
-EWC~\cite{kirkpatrick2017ewc} & 76.67 [75.52, 77.34] & 97.73 & 0.84 & 2.10 & 79.7 \\
-SDC replay~\cite{yu2020sdc} & 76.94 [75.66, 78.65] & 97.70 & 0.86 & 2.05 & 78.9 \\
-Symmetric KD & 78.66 [77.57, 79.48] & 98.18 & 0.31 & 1.51 & 85.1 \\
-LN merging & 80.38 [79.94, 81.01] & 97.57 & 0.30 & 0.85 & 88.1 \\
-LwF~\cite{li2018lwf} & 80.49 [80.23, 80.69] & 97.95 & 0.30 & 1.39 & 86.3 \\
-GA + memory & 80.69 [79.54, 81.58] & 98.42 & 0.13 & 1.38 & 87.6 \\
-GA & 80.67 [79.30, 81.63] & 98.42 & 0.13 & 1.40 & 87.8 \\
-GA + mem.\ + LwF & 82.84 [81.99, 83.38] & 98.26 & $-$0.01 & 1.05 & 91.1 \\
-GA+LwF & \textbf{82.85} [82.05, 83.52] & 98.26 & 0.01 & 1.05 & \textbf{91.5} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_dev_curves.pdf}
-\caption{FaceShifter probe AUROC across the update stream on development data. Lines show the mean and shaded bands the range over three seeds.}
-\label{fig:dev}
-\end{figure}
-
-\section{Where generalization is lost}
-Fig.~\ref{fig:unseen} breaks the unseen-panel score down by dataset and generator for the seed-0 models of stream S1, Fig.~\ref{fig:stagewise} follows it along the three updates of S1, and Fig.~\ref{fig:shots} varies the number of videos per class and task.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_unseen_breakdown.pdf}
-\caption{Sealed unseen datasets after all updates on stream S1. Most of the generalization lost by updating concerns fully synthetic faces (DFF text-to-image), where GA+LwF retains 73.8 AUROC against 65.2 for sequential fine-tuning.}
-\label{fig:unseen}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_stagewise.pdf}
-\caption{Unseen-panel score of intermediate models along stream S1. Most of the generalization is lost at the final Celeb-DF update.}
-\label{fig:stagewise}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_shots.pdf}
-\caption{Unseen-panel score (left) and mean test AUROC on the trained datasets (right) as a function of the number of videos per class and task. Dashed lines mark the never-updated detector.}
-\label{fig:shots}
-\end{figure}
-
-\section{Representation analyses}
-Fig.~\ref{fig:drift} relates genuine-feature drift to the change in the unseen score over 22 runs, Fig.~\ref{fig:driftmaps} localizes the drift on the grid of patch tokens, the t-SNE embeddings of the probe features are in Fig.~\ref{M-fig:tsne} of the main paper, and Fig.~\ref{fig:examples} shows unseen faces lost by sequential fine-tuning and those missed by GA+LwF.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_drift.pdf}
-\caption{Genuine-feature drift of the final model with respect to the initial model versus the change in unseen-panel score, for 22 runs on stream S1 (all methods and weight sweeps).}
-\label{fig:drift}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_driftmaps.pdf}
-\caption{Mean drift of last-layer patch tokens with respect to the model before updates, over the probe set of genuine faces (top) and manipulated faces (bottom). Lighter is more stable.}
-\label{fig:driftmaps}
-\end{figure}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_examples.pdf}
-\caption{Unseen DeepFakeFace faces with the largest loss under sequential fine-tuning (left four) and the manipulated faces that GA+LwF misses with the lowest score among those detected by the original model (right four). Numbers: fake probability before updates, after Seq.\ FT and after GA+LwF.}
-\label{fig:examples}
-\end{figure*}
-
-\section{Registered hypotheses, per-manipulation results, robustness and sensitivity}
-Table~\ref{tab:hyp} lists the hypotheses of the confirmation and first extension stages with their intervals and Holm-adjusted $p$-values. Table~\ref{tab:permanip} breaks the trained datasets down by manipulation method. Fig.~\ref{fig:seeds} shows the unseen score of the five training seeds, Fig.~\ref{fig:lambda} the sensitivity to the alignment and distillation weights, and Fig.~\ref{fig:robust} the unseen score under image degradations.
-
-\begin{table}[t]
-\caption{Pre-registered hypotheses on the unseen-panel score $U$. A hypothesis is confirmed if $\Delta U>0$ and its paired bootstrap 95\% interval excludes zero. $p_{\mathrm{H}}$: Holm-adjusted one-sided $p$-value over all 18 tests (10{,}000 resamples; the smallest attainable value is 0.0018). C1: confirmation stage; M: mechanism controls; R: replication.}
-\label{tab:hyp}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.4pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}llccc@{}}
-\toprule
-Hypothesis & Setting & $\Delta U$ & 95\% CI & $p_{\mathrm{H}}$ \\
-\midrule
-C1 GA+LwF $>$ LwF & S1 & +1.00 & [+0.70, +1.28] & 0.002 \\
-C1 GA+LwF $>$ Seq.\ FT & S1 & +1.71 & [+1.01, +2.42] & 0.002 \\
-C1 GA $>$ Sym.\ KD & S1 & +0.49 & [+0.31, +0.69] & 0.014 \\
-\midrule
-M1 GA $>$ random-subset KD & S1 & +0.51 & [+0.33, +0.70] & 0.002 \\
-M2 GA $>$ fake-only KD & S1 & +0.98 & [+0.66, +1.35] & 0.002 \\
-M3 GA+LwF $>$ Sym.\ KD+LwF & S1 & +0.34 & [+0.23, +0.47] & 0.002 \\
-\midrule
-R1 GA+LwF $>$ LwF & S2 & +0.80 & [+0.47, +1.15] & 0.002 \\
- & S3 & +1.14 & [+0.84, +1.49] & 0.002 \\
- & PE & +2.39 & [+1.57, +3.32] & 0.002 \\
-R2 GA+LwF $>$ Seq.\ FT & S2 & +0.69 & [+0.06, +1.35] & 0.014 \\
- & S3 & +1.82 & [+1.13, +2.48] & 0.002 \\
- & PE & +2.13 & [+1.07, +3.20] & 0.002 \\
-R3 GA $>$ Sym.\ KD & S2 & +0.37 & [+0.18, +0.56] & 0.002 \\
- & S3 & +0.54 & [+0.33, +0.76] & 0.002 \\
- & PE & +0.78 & [+0.44, +1.12] & 0.002 \\
-R4 GA+LwF $>$ Sym.\ KD+LwF & S2 & +0.34 & [+0.23, +0.47] & 0.002 \\
- & S3 & +0.44 & [+0.31, +0.59] & 0.002 \\
- & PE & +0.58 & [+0.30, +0.87] & 0.002 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_lambda.pdf}
-\caption{Sensitivity to the distillation weight on stream S1. Each line traces one family over $\lambda\in\{0.3,1,3,10\}$; squares show GA+LwF with weights $(\lambda_g,\lambda_l)$. The genuine-anchored frontier dominates the symmetric one at every weight.}
-\label{fig:lambda}
-\end{figure}
-
-
-
-\section{Label-independent face selection}
-Table~\ref{tab:labelindep} compares mask-based and largest-face crops (Section~\ref{M-sec:labelindep} of the main paper).
-
-\begin{table}[t]
-\caption{Test AUROC (8 frames per video) of the final S1 models with mask-based crops of manipulated videos (mask) and with largest-face crops for every video (largest). AA: mean over the four trained datasets (DFDC-P and Celeb-DF involve no masks).}
-\label{tab:labelindep}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.6pt}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
-& \multicolumn{2}{c}{\ffpp{}} & \multicolumn{2}{c}{DFD} & \multicolumn{2}{c}{AA} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-Method & mask & largest & mask & largest & mask & largest \\
-\midrule
-No update & 98.06 & 97.85 & 97.38 & 90.82 & 93.27 & 91.58 \\
-Seq.\ FT & 96.69 & 96.56 & 96.64 & 91.60 & 94.76 & 93.47 \\
-LwF & 97.98 & 97.76 & 97.18 & 92.03 & 94.80 & 93.46 \\
-Sym.\ KD+LwF & 98.26 & 98.11 & 97.69 & 92.50 & 94.56 & 93.23 \\
-GPL$^\dagger$ & 95.99 & 95.78 & 95.26 & 90.72 & 94.78 & 93.59 \\
-GA & 98.09 & 97.95 & 97.99 & 92.66 & 95.23 & 93.86 \\
-GA+LwF & 98.32 & 98.15 & 98.15 & 92.50 & 94.78 & 93.32 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Replication and calibration}
-Fig.~\ref{fig:replication} shows the unseen score of the main methods in the four replication settings and Table~\ref{tab:calib} the 32-frame evaluation and calibration of the final S1 models (Sections~\ref{M-sec:results} and \ref{M-sec:calib} of the main paper).
-
-\begin{table}[t]
-\caption{32-frame evaluation and calibration of final models on stream S1. AA$_{32}$: mean test AUROC with 32 frames; ECE: expected calibration error (15 bins) on test splits and on the unseen panel; FPR: mean false-positive rate on genuine test videos at threshold 0.5.}
-\label{tab:calib}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Method & AA$_{32}$ & ECE (test) & ECE (panel) & FPR (\%) \\
-\midrule
-No update & 93.33 & 0.056 & 0.061 & 22.1 \\
-Head-only FT & 93.35 & 0.063 & 0.056 & 16.9 \\
-Seq.\ FT & 95.06 & 0.040 & 0.118 & 4.3 \\
-EWC & 95.06 & 0.041 & 0.113 & 3.7 \\
-Replay & 95.06 & 0.040 & 0.124 & 3.5 \\
-LwF & 94.97 & 0.056 & 0.090 & 5.5 \\
-Symmetric KD & 95.04 & 0.044 & 0.100 & 5.3 \\
-Symmetric KD + LwF & 94.71 & 0.066 & 0.081 & 8.6 \\
-GA & 95.44 & 0.050 & 0.113 & 6.3 \\
-GA+LwF & 94.85 & 0.072 & 0.081 & 9.7 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Additional figures and tables for the main results}
-The following figures and tables complement Sections V-B and V-C of the main paper: the per-manipulation results, the replication across task orders and backbones, the five training seeds and the robustness to image degradations.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_seeds.pdf}
-\caption{Unseen-panel score of the final S1 models for five training seeds (dots) and their mean (bar). The dashed line is the never-updated detector.}
-\label{fig:seeds}
-\end{figure}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_robust.pdf}
-\caption{Unseen-panel score of the final S1 models under JPEG compression, Gaussian blur, Gaussian noise and down/up-scaling of increasing severity (WildDeepfake with eight frames per sequence). The dashed line is the never-updated detector.}
-\label{fig:robust}
-\end{figure*}
-
-\begin{table}[t]
-\caption{Per-manipulation test AUROC after all updates on stream S1 (32 frames per video). Each column compares the genuine test videos of the dataset with one manipulation method. FSh: FaceShifter probe (\ffpp{} development identities, never trained; 8 frames per video).}
-\label{tab:permanip}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.7pt}
-\begin{tabular}{@{}lccccccc@{}}
-\toprule
-& \multicolumn{4}{c}{\ffpp{} (base task)} & \multicolumn{2}{c}{DFDC-P} & \\
-\cmidrule(lr){2-5}\cmidrule(lr){6-7}
-Method & DF & F2F & FS & NT & A & B & FSh \\
-\midrule
-No update & 99.41 & 98.54 & 98.91 & 95.98 & 85.66 & 85.70 & 83.70 \\
-Head-only FT & 99.37 & 98.55 & 98.97 & 95.83 & 85.20 & 85.75 & 83.67 \\
-Seq.\ FT & 99.55 & 98.53 & 99.76 & 90.79 & 90.92 & 92.01 & 78.34 \\
-EWC & 99.54 & 98.45 & 99.73 & 90.59 & 90.70 & 93.12 & 77.63 \\
-Replay & 99.51 & 98.42 & 99.77 & 91.08 & 89.65 & 93.83 & 79.76 \\
-LwF & 99.54 & 98.90 & 99.50 & 95.03 & 89.61 & 88.81 & 80.93 \\
-Symmetric KD & 99.49 & 98.94 & 99.55 & 94.64 & 89.14 & 88.13 & 80.31 \\
-Sym.\ KD + LwF & 99.48 & 98.86 & 99.34 & 95.82 & 88.04 & 87.12 & 82.72 \\
-GA & 99.48 & 98.87 & 99.58 & 95.27 & 89.54 & 88.31 & 81.80 \\
-GA+LwF & 99.47 & 98.86 & 99.41 & 95.88 & 88.19 & 87.29 & 83.19 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig_replication.pdf}
-\caption{Unseen-panel score after all updates for the main methods in four settings: three task orders with the clean retrained CLIP-based GenD and order S1 with the released Perception Encoder variant. The dashed line marks the never-updated detector of each setting.}
-\label{fig:replication}
-\end{figure*}
-
-\section{Weight selection, reproduction of GenD and misranked pairs}
-Algorithm~\ref{alg:select} gives the development-data procedure for choosing the alignment weight (Section V-C of the main paper), Table~\ref{tab:repro} compares reported and reproduced GenD scores, and Fig.~\ref{fig:margin} shows the fraction of genuine and manipulated pairs that are misranked by the updates as a function of their margin before the updates.
-
-\begin{algorithm}[t]
-\caption{Development-selected alignment weight}
-\label{alg:select}
-\footnotesize
-\begin{algorithmic}[1]
-\Require candidate weights $\Lambda$, target plasticity $G^{*}$ (mean gain), development splits
-\For{each $\lambda\in\Lambda$}
-  \State run Algorithm~\ref{M-alg:stream} on the development splits with $\lambda_g=\lambda$
-  \State $G(\lambda)\gets$ mean gain of the run
-\EndFor
-\State $\lambda^{*}\gets\arg\min_{\lambda\in\Lambda}|G(\lambda)-G^{*}|$ \Comment{ties: larger $\lambda$}
-\State \Return $\lambda^{*}$ \Comment{sealed test data and panel never used}
-\end{algorithmic}
-\end{algorithm}
-
-\begin{table}[t]
-\caption{Video AUROC (\%) of GenD. Released weights are evaluated with our pipeline; the retrained model selects its checkpoint on \ffpp{} validation only. Dashes denote values that were not reported or not evaluated.}
-\label{tab:repro}
+\begin{table}[htbp]
+\caption{Chronology, local registration hashes, and planned vs.\ descriptive/post hoc breakdown of every study stage.}
+\label{tab:s1_provenance}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}p{0.12\textwidth}p{0.11\textwidth}p{0.32\textwidth}p{0.40\textwidth}@{}}
 \toprule
-Test set & Paper~\cite{yermakov2026gend} & Released weights & Clean retrain \\
+Stage & Hash prefix & Detector, splits, and scope & Planned vs.\ descriptive / post hoc status \\
 \midrule
-\ffpp{} test & \textendash & \textendash & 98.21 \\
-Celeb-DF v2 & 94.6 & 95.11 [92.95, 96.81] & 92.04 \\
-DFD & 96.4 & 97.59 [96.80, 98.30] & \textendash \\
-DFDC-P & \textendash & 90.00 & 85.66 \\
+Dev (Gate 1--2) & \texttt{efd3af85}, \texttt{bd995c8c} & Released CLIP, dev splits, 3 seeds, 8 frames. Amendment A1 fixed CDF source confound (\texttt{splits\_v1.1}); A2 set FSh probe as dev endpoint. & Gate 2 missed its all-3-seeds primary criterion for prototype memory. Led to exploratory E1/E2. \\
+Exploratory E1--E2 & \texttt{d5c1fe4d}, \texttt{5f6f163c} & Released CLIP, dev splits, 3 seeds. Removed prototype memory; selected \texttt{realkd\_lwf} (GA+LwF) over \texttt{radial\_lwf}. & Exploratory development selection; fixed $\lambda_g=\lambda_l=1$ and $T=2$ before sealed confirmation. \\
+Confirmation C1 & \texttt{b262b0e7}, \texttt{4e5f904c} & Clean \ffpp{}-selected CLIP retrain (epoch 8), sealed test splits + sealed panel (\texttt{6e9a34fd}). Amendment C1-A reduced 3 seeds to seed 0 before output inspection. & Planned: C-H1 (GA+LwF$>$LwF), C-H2 (GA+LwF$>$Seq.\ FT), C-H3 (GA$>$Sym.\ KD) + AA and gain guardrails. \\
+Extension J1 & \texttt{789a99a7} & Reused sealed panel; seed 0; S1 baselines (A), controls (M), orders S2/S3 (O), released PE (B), $\lambda$ sweep (L), shots (S), drift/32-frame analyses (F). & Planned: M1--M2 and R1--R4 across S2, S3, PE (14 tests). Descriptive: blocks A (incl.\ M3), L, S, F. \\
+Extension J2 & \texttt{2708e034} & Inference only on S1 seed-0 final checkpoints: 13 degradations (RB), CDF-dev recalibration (R), per-manipulation (P), Holm stats (S), qual/margin (Q). & Planned: RB1--RB3 on $U_{\mathrm{deg}}$. J2 grouped 17 planned C1/J1 tests with descriptive M3 into one 18-test Holm family ($10{,}000$ resamples). Post hoc: margin misranking (Fig.~\ref{M-fig:margin}). \\
+Extension J3 & \texttt{17cfe39c} & Reused sealed panel; GPL adaptation on S1--S3/PE (G, dev-selected lr $10^{-3}$), 5 seeds on S1 (S), 9-session stream on 3 datasets (L). & Planned: G1--G4, S-H1--S-H5 (5-seed paired $t$-tests, Holm), L1--L3. Descriptive: stagewise long-stream $U$. \\
+Extension J4 & \texttt{e8ea4aeb} & Reused sealed panel; dev-matched plasticity for LwF, Seq.\ FT, GA across 5 seeds (A); 5\%/1\% dev FPR (B); largest-face test crops (C); family retention (D); clustered AA CIs (E). & Planned: MA1 (vs.\ LwF $\lambda_l=2$), MA2 (vs.\ FT lr $3\cdot10^{-5}$). Descriptive: GA ($\lambda_g=3$), B, C, D, E. Post hoc: 1-pt non-inferiority margin and per-set 5\%-FPR ROC TPR. \\
+Revision R1 & \texttt{02d37164}, \texttt{6867164e} (R1-A) & \path{revision_R1.md} and \path{revision_R1_amendment.md}. Clean \ffpp{}-selected checkpoint, dev selection, sealed tests and unseen panel. & Planned: DF40 screening and updates, tuned EWC and GPL, WiSE-FT, GA ($\lambda_g=3$) replications, multi-seed mechanism controls, paired sampling, and largest-face crops. The ArcFace audit was archived before registration. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig_margin.pdf}
-\caption{Fraction of correctly ranked genuine and manipulated pairs of the unseen panel that are misranked after the S1 updates, by logit margin before the updates (post hoc). Legend: overall fraction.}
-\label{fig:margin}
-\end{figure}
+\FloatBarrier
+\section{Sensitivity to Unseen-Panel Weighting}
+\label{sec:s2}
+The registered unseen-panel score $U=\frac{1}{2}\mathrm{WDF}+\frac{1}{2}\mathrm{DFF}$ weights WildDeepfake (WDF) and the three-generator DeepFakeFace (DFF) average equally. Because the three DFF subsets share genuine images and move opposite to WDF, we evaluate four alternative weightings directly from the archived per-seed summaries (\path{experiments/reweight_audit.py}):
+\begin{itemize}
+\item \textbf{Equal-4}: $\frac{1}{4}(\mathrm{WDF}+\mathrm{Inpaint.}+\mathrm{Swap}+\mathrm{T2I}) = 0.25\,\mathrm{WDF}+0.75\,\mathrm{DFF}$.
+\item \textbf{DFF-only}: $\frac{1}{3}(\mathrm{Inpaint.}+\mathrm{Swap}+\mathrm{T2I})$.
+\item \textbf{WDF-only}: WildDeepfake alone (contains no IMDB-WIKI images and is therefore immune to any potential Celeb-DF/DFF identity overlap).
+\item \textbf{T2I-only}: DeepFakeFace Stable Diffusion text-to-image alone (the hardest unseen generator family).
+\end{itemize}
 
-\section{Recalibration with current-task data}
-Table~\ref{tab:recal} reports the recalibration study discussed in Section~\ref{M-sec:calib} of the main paper.
+Tables~\ref{tab:s2_weights}--\ref{tab:s4_repl_weights} report five-seed means and standard deviations for all seven main methods, Holm-adjusted five-seed paired $t$-tests across all five weightings, and single-seed sensitivity across S2, S3, PE, and the nine-update stream. Giving greater weight to DFF increases the absolute drop from the base detector ($-0.19\to-0.83\to-1.47$ for GA+LwF) while widening GA+LwF's advantage over every comparator (all five tests S-H1--S-H5 hold in 5/5 seeds with $p_{\mathrm{H}}\le0.0019$). On WDF alone, every method except GPL improves over the base detector, closing the GA+LwF versus LwF gap ($+0.07$, $p_{\mathrm{H}}=0.098$) while preserving GA+LwF $>$ Seq.\ FT ($+0.37$), GA+LwF $>$ Sym.\ KD+LwF ($+0.15$), GA+LwF $>$ GPL ($+2.23$), and GA $>$ Sym.\ KD ($+0.31$).
 
-\begin{table}[t]
-\caption{Recalibration after the last update using only current-task data (25 genuine and 25 manipulated Celeb-DF development videos). ECE on the four test splits and on the unseen panel, without recalibration (raw), with a fitted bias and with Platt scaling; ACC: mean test accuracy at threshold 0.5 (\%).}
-\label{tab:recal}
+\begin{table}[htbp]
+\caption{Five-seed S1 unseen performance (mean $\pm$ SD, and $\Delta$ vs.\ fixed base in parentheses) under five panel weightings.}
+\label{tab:s2_weights}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.4pt}
-\begin{tabular}{@{}lcccccccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-& \multicolumn{3}{c}{ECE, test} & \multicolumn{3}{c}{ECE, unseen panel} & \multicolumn{2}{c}{ACC, test} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
-Method & raw & bias & Platt & raw & bias & Platt & raw & Platt \\
+Method & Registered $U$ & Equal-4 & DFF-only & WDF-only & T2I-only \\
 \midrule
-No update & 0.056 & 0.056 & 0.049 & 0.061 & 0.080 & 0.114 & 87.8 & 83.9 \\
-Seq.\ FT & 0.040 & 0.043 & 0.082 & 0.118 & 0.107 & 0.177 & 83.3 & 85.5 \\
-LwF & 0.056 & 0.066 & 0.042 & 0.090 & 0.075 & 0.146 & 85.0 & 87.0 \\
-Sym.\ KD+LwF & 0.066 & 0.062 & 0.058 & 0.081 & 0.083 & 0.160 & 86.9 & 86.6 \\
-GA & 0.050 & 0.051 & 0.065 & 0.113 & 0.112 & 0.185 & 86.9 & 87.6 \\
-GA+LwF & 0.072 & 0.066 & 0.054 & 0.081 & 0.091 & 0.167 & 87.6 & 87.0 \\
+No update (base) & 87.97 & 86.50 & 85.03 & 90.91 & 78.02 \\
+\midrule
+Seq.\ FT & 85.20{\tiny$\,\pm$0.70} ($-$2.77) & 81.99{\tiny$\,\pm$1.03} ($-$4.51) & 78.77{\tiny$\,\pm$1.37} ($-$6.26) & 91.64{\tiny$\,\pm$0.24} ($+$0.72) & 63.19{\tiny$\,\pm$1.62} ($-$14.83) \\
+GPL$^\dagger$ & 85.32{\tiny$\,\pm$0.57} ($-$2.65) & 83.09{\tiny$\,\pm$0.77} ($-$3.41) & 80.86{\tiny$\,\pm$1.03} ($-$4.17) & 89.78{\tiny$\,\pm$0.70} ($-$1.13) & 71.20{\tiny$\,\pm$2.01} ($-$6.82) \\
+Symmetric KD & 86.47{\tiny$\,\pm$0.32} ($-$1.50) & 83.64{\tiny$\,\pm$0.43} ($-$2.86) & 80.80{\tiny$\,\pm$0.58} ($-$4.23) & 92.15{\tiny$\,\pm$0.39} ($+$1.23) & 67.15{\tiny$\,\pm$0.99} ($-$10.87) \\
+LwF & 86.80{\tiny$\,\pm$0.15} ($-$1.18) & 84.23{\tiny$\,\pm$0.22} ($-$2.27) & 81.66{\tiny$\,\pm$0.31} ($-$3.37) & 91.93{\tiny$\,\pm$0.22} ($+$1.02) & 69.10{\tiny$\,\pm$0.42} ($-$8.92) \\
+GA & 87.17{\tiny$\,\pm$0.21} ($-$0.80) & 84.54{\tiny$\,\pm$0.29} ($-$1.96) & 81.90{\tiny$\,\pm$0.40} ($-$3.13) & \textbf{92.45}{\tiny$\,\pm$0.25} ($+$1.54) & 68.96{\tiny$\,\pm$0.77} ($-$9.07) \\
+Sym.\ KD+LwF & 87.30{\tiny$\,\pm$0.26} ($-$0.68) & 85.01{\tiny$\,\pm$0.37} ($-$1.49) & 82.73{\tiny$\,\pm$0.50} ($-$2.30) & 91.86{\tiny$\,\pm$0.20} ($+$0.95) & 71.76{\tiny$\,\pm$0.99} ($-$6.26) \\
+GA+LwF & \textbf{87.78}{\tiny$\,\pm$0.17} ($-$0.19) & \textbf{85.67}{\tiny$\,\pm$0.27} ($-$0.83) & \textbf{83.56}{\tiny$\,\pm$0.40} ($-$1.47) & 92.01{\tiny$\,\pm$0.20} ($+$1.09) & \textbf{73.36}{\tiny$\,\pm$0.90} ($-$4.66) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{table}[htbp]
+\caption{Five-seed paired differences ($\Delta\pm\mathrm{SD}$ and Holm-adjusted one-sided paired $t$-test $p_{\mathrm{H}}$) for S-H1--S-H5 under all five panel weightings. Bold $p_{\mathrm{H}}$ marks non-significant contrasts at $\alpha=0.05$.}
+\label{tab:s3_weight_tests}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Contrast & Registered $U$ & Equal-4 & DFF-only & WDF-only & T2I-only \\
+\midrule
+S-H1 GA+LwF $>$ LwF & $+$0.99{\tiny$\pm$0.22} (.0008) & $+$1.45{\tiny$\pm$0.27} (.0006) & $+$1.90{\tiny$\pm$0.33} (.0005) & $+$0.07{\tiny$\pm$0.11} (\textbf{.0978}) & $+$4.26{\tiny$\pm$0.87} (.0004) \\
+S-H2 GA+LwF $>$ Seq.\ FT & $+$2.58{\tiny$\pm$0.65} (.0008) & $+$3.69{\tiny$\pm$0.92} (.0009) & $+$4.79{\tiny$\pm$1.19} (.0008) & $+$0.37{\tiny$\pm$0.16} (.0140) & $+$10.17{\tiny$\pm$1.61} (.0003) \\
+S-H3 GA $>$ Sym.\ KD & $+$0.70{\tiny$\pm$0.13} (.0006) & $+$0.90{\tiny$\pm$0.16} (.0006) & $+$1.10{\tiny$\pm$0.21} (.0005) & $+$0.31{\tiny$\pm$0.15} (.0167) & $+$1.81{\tiny$\pm$0.27} (.0003) \\
+S-H4 GA+LwF $>$ Sym.\ KD+LwF & $+$0.49{\tiny$\pm$0.10} (.0008) & $+$0.66{\tiny$\pm$0.12} (.0006) & $+$0.83{\tiny$\pm$0.15} (.0005) & $+$0.15{\tiny$\pm$0.11} (.0372) & $+$1.60{\tiny$\pm$0.24} (.0003) \\
+S-H5 GA+LwF $>$ GPL$^\dagger$ & $+$2.47{\tiny$\pm$0.60} (.0008) & $+$2.59{\tiny$\pm$0.75} (.0009) & $+$2.71{\tiny$\pm$1.00} (.0019) & $+$2.23{\tiny$\pm$0.83} (.0097) & $+$2.17{\tiny$\pm$1.74} (.0248) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Alternative panel weightings for single-seed replications: task orders S2 and S3, Perception Encoder (PE), and the nine-update stream (Long-9). GA+LwF remains highest under Registered $U$, Equal-4, and DFF-only in every setting.}
+\label{tab:s4_repl_weights}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l|ccc|ccc|ccc|ccc@{}}
+\toprule
+& \multicolumn{3}{c|}{Order S2} & \multicolumn{3}{c|}{Order S3} & \multicolumn{3}{c|}{PE backbone} & \multicolumn{3}{c}{Long-9 (3 datasets)} \\
+Method & $U$ & Eq-4 & DFF & $U$ & Eq-4 & DFF & $U$ & Eq-4 & DFF & $U$ & Eq-4 & DFF \\
+\midrule
+No update & 87.97 & 86.50 & 85.03 & 87.97 & 86.50 & 85.03 & 80.12 & 78.65 & 77.17 & 87.97 & 86.50 & 85.03 \\
+Seq.\ FT & 87.29 & 85.10 & 82.92 & 86.09 & 83.07 & 80.06 & 79.11 & 75.63 & 72.14 & 81.75 & 78.41 & 75.07 \\
+LwF & 87.18 & 85.00 & 82.82 & 86.76 & 84.27 & 81.77 & 78.85 & 75.74 & 72.62 & 84.95 & 82.03 & 79.11 \\
+GPL$^\dagger$ & 86.57 & 84.43 & 82.29 & 85.67 & 83.48 & 81.28 & 75.94 & 75.72 & 75.49 & 83.59 & 81.19 & 78.78 \\
+Sym.\ KD+LwF & 87.63 & 85.55 & 83.47 & 87.46 & 85.30 & 83.14 & 80.66 & 77.54 & 74.41 & 85.85 & 83.20 & 80.55 \\
+GA & 87.75 & 85.55 & 83.34 & 87.45 & 84.93 & 82.41 & 81.10 & 77.80 & 74.51 & 85.66 & 82.81 & 79.95 \\
+GA+LwF & \textbf{87.97} & \textbf{86.02} & \textbf{84.06} & \textbf{87.90} & \textbf{85.90} & \textbf{83.90} & \textbf{81.24} & \textbf{78.24} & \textbf{75.25} & \textbf{87.07} & \textbf{84.90} & \textbf{82.72} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Complete Low-FPR Operating Points}
+\label{sec:s3}
+Table~\ref{tab:s5_thresholds} expands main-paper Table~\ref{M-tab:oppoint} to all eleven evaluated S1 seed-0 models at both the 5\% and 1\% pooled genuine development-FPR targets ($n=611$ genuine development videos, 32 frames per video). Table~\ref{tab:s6_oracle} reports the post hoc per-set 5\%-FPR ROC true-positive rate per unseen family across all five S1 update seeds.
+
+\begin{table}[htbp]
+\caption{Transferred operating points (\%) for all eleven S1 seed-0 models at 5\% and 1\% pooled development-FPR targets. Panel TPR averages the four unseen subsets; DFF FPR is evaluated on the shared genuine DFF images.}
+\label{tab:s5_thresholds}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l|ccccc|ccccc@{}}
+\toprule
+& \multicolumn{5}{c|}{5\% dev-FPR threshold} & \multicolumn{5}{c}{1\% dev-FPR threshold} \\
+Method & Test TPR & Test FPR & Panel TPR & WDF FPR & DFF FPR & Test TPR & Test FPR & Panel TPR & WDF FPR & DFF FPR \\
+\midrule
+No update & 78.2 & 6.4 & 61.3 & 27.3 & 4.3 & 54.5 & 1.0 & 40.7 & 5.8 & 1.2 \\
+Head-only FT & 78.2 & 6.0 & 60.3 & 25.8 & 3.8 & 56.8 & 1.3 & 41.9 & 5.8 & 1.3 \\
+Seq.\ FT & 83.0 & 7.3 & 59.9 & 22.5 & 4.8 & 73.5 & 2.2 & 49.8 & 9.6 & 2.1 \\
+EWC & 83.6 & 7.5 & 61.1 & 21.7 & 4.6 & 74.4 & 2.4 & 51.0 & 11.1 & 2.2 \\
+Replay & 85.6 & 7.2 & 60.6 & 21.7 & 4.6 & 76.3 & 2.3 & 51.1 & 9.1 & 2.1 \\
+LwF & 81.7 & 5.7 & 58.8 & 22.5 & 4.2 & 67.5 & 1.3 & 46.1 & 7.3 & 1.7 \\
+Symmetric KD & 83.8 & 7.5 & 61.8 & 29.0 & 4.9 & 72.1 & 2.2 & 51.7 & 11.1 & 2.2 \\
+Sym.\ KD+LwF & 82.1 & 7.3 & 60.1 & 26.3 & 4.0 & 70.5 & 1.7 & 49.7 & 10.6 & 2.0 \\
+GPL$^\dagger$ & 82.3 & 5.6 & 61.9 & 29.5 & 7.4 & 69.5 & 2.3 & 51.4 & 14.1 & 4.0 \\
+GA & 86.0 & 7.4 & 59.5 & 26.3 & 3.7 & 71.6 & 2.1 & 46.8 & 8.6 & 1.5 \\
+GA+LwF & 81.9 & 6.6 & 58.0 & 22.7 & 3.3 & 69.4 & 1.5 & 46.5 & 9.1 & 1.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Post hoc per-set TPR at 5\% FPR on each unseen set (\%, mean $\pm$ SD over five S1 update seeds). Requires labelled target-domain data; describes the low-FPR ROC region rather than threshold transfer.}
+\label{tab:s6_oracle}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & Mean & WDF & Inpaint. & Swap & T2I \\
+\midrule
+No update & 57.6 & 67.1 & 58.3 & 67.3 & 37.6 \\
+Seq.\ FT & 53.9 & 69.8{\tiny$\,\pm$1.2} & 55.2{\tiny$\,\pm$2.3} & 68.7{\tiny$\,\pm$2.5} & 21.8{\tiny$\,\pm$1.9} \\
+LwF & 55.6 & 71.1{\tiny$\,\pm$0.9} & 56.8{\tiny$\,\pm$1.0} & 68.1{\tiny$\,\pm$1.0} & 26.4{\tiny$\,\pm$1.1} \\
+Sym.\ KD+LwF & 57.1 & 70.8{\tiny$\,\pm$2.5} & 58.7{\tiny$\,\pm$1.0} & 68.6{\tiny$\,\pm$0.5} & 30.2{\tiny$\,\pm$1.6} \\
+GPL$^\dagger$ & 47.9 & 58.0{\tiny$\,\pm$5.1} & 46.7{\tiny$\,\pm$1.7} & 63.3{\tiny$\,\pm$0.7} & 23.6{\tiny$\,\pm$2.0} \\
+GA & 57.2 & 72.0{\tiny$\,\pm$2.5} & 58.5{\tiny$\,\pm$1.1} & 70.6{\tiny$\,\pm$1.2} & 27.6{\tiny$\,\pm$0.9} \\
+GA+LwF & \textbf{57.7} & 71.5{\tiny$\,\pm$1.8} & 58.5{\tiny$\,\pm$0.9} & 69.5{\tiny$\,\pm$0.3} & 31.2{\tiny$\,\pm$1.5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Additional Diagnostic Figures}
+\label{sec:s4}
+Figs.~\ref{fig:s1_stagewise}--\ref{fig:s4_examples} supplement Sections~V-C and~V-D of the main article: stagewise unseen scores along S1, data-regime sensitivity (5, 10, and 25 videos per class), genuine-feature drift correlation across 22 seed-0 runs, and qualitative DeepFakeFace examples.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/fig_stagewise.pdf}
+\caption{Unseen-panel score $U$ of intermediate models along stream S1 (seed 0). Most of the generalization loss occurs at the final Celeb-DF update.}
+\label{fig:s1_stagewise}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/fig_shots.pdf}
+\caption{Unseen-panel score $U$ (left) and trained-task AA (right) versus the number of few-shot videos per class per task on S1 (seed 0). Dashed lines mark the never-updated detector.}
+\label{fig:s2_shots}
+\end{minipage}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.58\textwidth]{figures/fig_drift.pdf}
+\caption{Genuine-feature angular drift relative to the base model versus change in $U$ across 22 seed-0 S1 runs (all methods and weight sweeps). Manipulated-feature drift correlates similarly, so this reflects overall stability rather than a genuine-specific mechanism.}
+\label{fig:s3_drift}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_examples.pdf}
+\caption{Unseen DeepFakeFace faces with the largest probability drop under sequential fine-tuning (left four) and unseen manipulated faces missed by GA+LwF among those detected by the base detector (right four). Labels give fake probability for base / Seq.\ FT / GA+LwF.}
+\label{fig:s4_examples}
+\end{figure}
+
+\FloatBarrier
+\section{Complete Current-Task Recalibration Results}
+\label{sec:s5}
+Table~\ref{tab:s7_recal} reports bias-only and Platt recalibration~\cite{platt1999} fitted on 25 genuine and 25 manipulated Celeb-DF development videos for all ten S1 seed-0 models with 32-frame predictions (Section~\ref{M-sec:calib} of the main paper).
+
+\begin{table}[htbp]
+\caption{Recalibration after the final S1 update using only current-task development data (25+25 Celeb-DF videos, seed 0). Every updated model learns a Platt slope $>2$, which roughly doubles unseen-panel ECE.}
+\label{tab:s7_recal}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+& Platt & \multicolumn{3}{c}{ECE, trained test splits} & \multicolumn{3}{c}{ECE, unseen panel} & \multicolumn{2}{c}{ACC@0.5, test (\%)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+Method & slope & raw & bias & Platt & raw & bias & Platt & raw & Platt \\
+\midrule
+No update & 1.39 & 0.056 & 0.056 & 0.049 & 0.061 & 0.080 & 0.114 & 87.8 & 83.9 \\
+Head-only FT & 1.50 & 0.063 & 0.060 & 0.055 & 0.056 & 0.083 & 0.127 & 87.7 & 84.6 \\
+Seq.\ FT & 2.47 & 0.040 & 0.043 & 0.082 & 0.118 & 0.107 & 0.177 & 83.3 & 85.5 \\
+EWC & 2.42 & 0.041 & 0.043 & 0.081 & 0.113 & 0.104 & 0.166 & 83.1 & 85.8 \\
+Replay & 3.08 & 0.040 & 0.040 & 0.101 & 0.124 & 0.122 & 0.202 & 84.1 & 85.3 \\
+LwF & 2.12 & 0.056 & 0.066 & 0.042 & 0.090 & 0.075 & 0.146 & 85.0 & 87.0 \\
+Symmetric KD & 2.22 & 0.044 & 0.046 & 0.066 & 0.100 & 0.098 & 0.167 & 85.1 & 86.1 \\
+Sym.\ KD+LwF & 2.17 & 0.066 & 0.062 & 0.058 & 0.081 & 0.083 & 0.160 & 86.9 & 86.6 \\
+GA & 2.30 & 0.050 & 0.051 & 0.065 & 0.113 & 0.112 & 0.185 & 86.9 & 87.6 \\
+GA+LwF & 2.17 & 0.072 & 0.066 & 0.054 & 0.081 & 0.091 & 0.167 & 87.6 & 87.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Full Degradation Robustness Table}
+\label{sec:s6}
+Table~\ref{tab:s8_robust} lists unseen-panel $U$ across all 13 individual image degradations and the mean $U_{\mathrm{deg}}$ for all nine evaluated S1 seed-0 models (Section~\ref{M-sec:robust} of the main paper).
+
+\begin{table}[htbp]
+\caption{Unseen-panel score $U$ (\%) under 13 image degradations (seed 0; WildDeepfake scored with 8 frames per sequence). Social: down-scale by 0.5 followed by JPEG quality 50. $U_{\mathrm{deg}}$: mean across the 13 degraded conditions.}
+\label{tab:s8_robust}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccccccccc@{}}
+\toprule
+Method & Clean & J75 & J50 & J30 & B1 & B2 & B3 & N5 & N10 & N20 & R0.5 & R0.35 & R0.25 & Social & $U_{\mathrm{deg}}$ \\
+\midrule
+No update & 87.90 & 86.23 & 85.62 & 83.55 & 83.58 & 76.32 & 71.35 & 87.20 & 83.46 & 76.49 & 84.65 & 81.66 & 76.75 & 83.34 & 81.55 \\
+Seq.\ FT & 86.17 & 85.41 & 84.65 & 82.30 & 82.39 & 76.09 & 72.06 & 85.73 & 82.71 & 77.30 & 82.87 & 79.41 & 74.87 & 82.33 & 80.62 \\
+EWC & 86.29 & 85.49 & 84.58 & 82.27 & 82.53 & 75.92 & \textbf{72.10} & 85.72 & 82.72 & 77.34 & 82.88 & 79.30 & 74.34 & 82.37 & 80.58 \\
+LwF & 86.86 & 85.47 & 84.88 & 82.19 & 82.18 & 74.98 & 70.86 & 86.00 & 82.30 & 75.82 & 83.00 & 79.51 & 74.95 & 82.20 & 80.33 \\
+Symmetric KD & 86.92 & 85.43 & 84.47 & 82.13 & 82.33 & 75.50 & 71.13 & 85.92 & 82.42 & 76.51 & 83.16 & 79.97 & 75.42 & 82.11 & 80.50 \\
+Sym.\ KD+LwF & 87.50 & 86.03 & 85.23 & 82.84 & 82.84 & 75.43 & 70.93 & 86.70 & 83.12 & 76.67 & 83.87 & 80.72 & 75.95 & 82.75 & 81.01 \\
+LN merging & 87.52 & 86.16 & 85.62 & 83.27 & 83.14 & \textbf{76.22} & 71.58 & 86.53 & 82.78 & 76.29 & 83.83 & 80.41 & 75.65 & 83.26 & 81.13 \\
+GA & 87.37 & 85.92 & 84.93 & 82.68 & 83.02 & 76.18 & 71.75 & 86.72 & 83.48 & \textbf{77.65} & 83.85 & 80.84 & 76.29 & 82.70 & 81.23 \\
+GA+LwF & \textbf{87.83} & \textbf{86.42} & \textbf{85.66} & \textbf{83.34} & \textbf{83.41} & 76.07 & 71.49 & \textbf{87.29} & \textbf{83.89} & 77.59 & \textbf{84.39} & \textbf{81.38} & \textbf{76.67} & \textbf{83.30} & \textbf{81.61} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\FloatBarrier
+\section{Revision Generator and Interpolation Results}
+\label{sec:s_revision}
+Table~\ref{tab:s_df40_screen} reports the full DF40 development screen. Table~\ref{tab:s_df40_tpr} reports true-positive rates on the SadTalker test split at the existing score threshold of 0.5. The development ROC rates in Table~\ref{tab:s_df40_screen} use thresholds computed separately for each candidate from the development labels.
+
+\begin{table}[htbp]
+\caption{Base detector development metrics for the DF40 generator screen. TPRs are reported at per-candidate false-positive rates.}
+\label{tab:s_df40_screen}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Generator & Genuine & Fake & AUROC (\%) & TPR at 5\% FPR (\%) & TPR at 1\% FPR (\%) \\
+\midrule
+PixArt & 140 & 169 & 99.98 & 100.00 & 100.00 \\
+SiT & 140 & 169 & 94.09 & 52.66 & 13.61 \\
+SadTalker & 140 & 177 & 78.74 & 36.72 & 20.34 \\
+Wav2Lip & 140 & 178 & 92.03 & 65.17 & 39.89 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{SadTalker test TPR (\%) at score threshold 0.5, means and standard deviations over five seeds.}
+\label{tab:s_df40_tpr}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Standalone update} & \multicolumn{2}{c}{Appended after S1} \\
+Method & Pre & Post & Pre & Post \\
+\midrule
+Seq.\ FT & 55.62$\pm$0.00 & 66.85$\pm$2.21 & 9.10$\pm$2.33 & 55.62$\pm$4.68 \\
+LwF ($\lambda_l=2$) & 55.62$\pm$0.00 & 56.74$\pm$1.69 & 27.08$\pm$2.19 & 35.84$\pm$2.88 \\
+GA ($\lambda_g=3$) & 55.62$\pm$0.00 & 66.40$\pm$3.92 & 30.56$\pm$4.31 & 54.04$\pm$2.00 \\
+GA+LwF & 55.62$\pm$0.00 & 58.88$\pm$2.30 & 30.45$\pm$3.38 & 43.03$\pm$2.40 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{WiSE-FT development sweep and seed-0 test interpolation. Dashes mark interpolation weights evaluated on development only.}
+\label{tab:s_wise}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+$\alpha$ & Dev gain & Test gain & Test AA & Test ACC$_{\mathrm{FF}}$ & Test $U$ \\
+\midrule
+0.00 & 0.00 & 0.00 & 93.30 & 93.98 & 87.95 \\
+0.10 & 0.30 & \textendash & \textendash & \textendash & \textendash \\
+0.20 & 0.48 & \textendash & \textendash & \textendash & \textendash \\
+0.25 & \textendash & 0.45 & 94.18 & 93.98 & 87.72 \\
+0.30 & 0.67 & \textendash & \textendash & \textendash & \textendash \\
+0.40 & 0.87 & \textendash & \textendash & \textendash & \textendash \\
+0.50 & 0.97 & 0.77 & 94.64 & 91.40 & 87.22 \\
+0.60 & 1.10 & \textendash & \textendash & \textendash & \textendash \\
+0.70 & 1.19 & \textendash & \textendash & \textendash & \textendash \\
+0.75 & \textendash & 0.84 & 94.69 & 88.11 & 86.62 \\
+0.80 & 1.29 & \textendash & \textendash & \textendash & \textendash \\
+0.90 & 1.40 & \textendash & \textendash & \textendash & \textendash \\
+1.00 & 1.51 & 0.77 & 94.59 & 84.81 & 85.98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{GA with $\lambda_g=3$ and archived GA+LwF across task orders, Perception Encoder (PE), and the nine-update stream, seed 0.}
+\label{tab:s_ga_repl}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{GA ($\lambda_g=3$)} & \multicolumn{3}{c}{GA+LwF} \\
+Setting & AA & ACC$_{\mathrm{FF}}$ & $U$ & AA & ACC$_{\mathrm{FF}}$ & $U$ \\
+\midrule
+S2 & 94.83 & 93.55 & 88.15 & 94.64 & 93.12 & 87.97 \\
+S3 & 95.08 & 93.70 & 88.15 & 94.75 & 92.84 & 87.90 \\
+PE & 96.04 & 88.83 & 83.02 & 94.56 & 86.53 & 81.24 \\
+Nine updates & 95.58 & 87.97 & 86.90 & 95.17 & 87.54 & 87.07 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Adjacent head displacement for seed 0 over the three S1 updates of the appended SadTalker protocol. Each pair gives $(\|\Delta w\|_2,|\Delta c|)$ for the binary logit-difference head.}
+\label{tab:s_head_stages}
+\centering\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Base to DFDC-P & DFDC-P to DFD & DFD to Celeb-DF \\
+\midrule
+Seq.\ FT & (0.585, 0.027) & (0.657, 0.030) & (0.536, 0.015) \\
+GA+LwF & (0.566, 0.029) & (0.528, 0.038) & (0.540, 0.021) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\FloatBarrier
+\section{EWC and GPL Development Sweeps and Sealed Tests}
+\label{sec:s_r1_tuned}
+\label{sec:s_ewc_dev}
+On S1 development data, we tuned the EWC weight with two diagonal Fisher estimators. The batch-count-normalized estimator averages squared batch-mean gradients over the batches used. The per-sample estimator averages squared individual gradients. For each epoch we divide the mean weighted penalty by the magnitude of the mean GenD objective, then average over epochs and stages. The registered selection minimizes the distance to the development immediate-gain target of 1.0273 points subject to a mean ratio of at least 0.01.
+
+\begin{table}[htbp]
+\caption{Seed-0 EWC development sweep over Fisher estimators and penalty weights. The asterisk marks the selected configuration.}
+\label{tab:s_ewc_dev}
+\centering\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Fisher estimator & $\lambda_{\mathrm{EWC}}$ & Development gain & Mean penalty ratio \\
+\midrule
+Batch-count normalized & 10 & +1.535 & 0.00075 \\
+Batch-count normalized & 100 & +1.464 & 0.00413 \\
+Batch-count normalized & 1,000 & +1.377 & 0.01989 \\
+Batch-count normalized\textsuperscript{*} & 10,000 & +0.819 & 0.04323 \\
+Batch-count normalized & 100,000 & +0.101 & 0.02657 \\
+Per-sample & 10 & +1.515 & 0.00532 \\
+Per-sample & 100 & +1.337 & 0.02450 \\
+Per-sample & 1,000 & +0.652 & 0.04243 \\
+Per-sample & 10,000 & +0.039 & 0.02383 \\
+Per-sample & 100,000 & +0.007 & 0.03075 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+GPL used the same development immediate-gain target. Table~\ref{tab:s_gpl_dev} reports the registered learning-rate grid and the distance from the target.
+
+\begin{table}[htbp]
+\caption{Seed-0 development sweep of the GPL watermark learning rate. The asterisk marks the configuration closest to the registered target.}
+\label{tab:s_gpl_dev}
+\centering\footnotesize
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Learning rate & Development gain & Distance to target \\
+\midrule
+0.0002 & -0.021 & 1.048 \\
+0.0003 & +0.034 & 0.994 \\
+0.0005 & +0.208 & 0.820 \\
+0.0007\textsuperscript{*} & +0.923 & 0.105 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\begin{table}[htbp]
+\caption{Sealed S1 test gain and unseen-panel $U$ by update seed. The paired Holm family compares GA+LwF with both development-selected baselines on $U$.}
+\label{tab:s_r1_p2}
+\centering\footnotesize
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{GA+LwF} & \multicolumn{2}{c}{Tuned EWC} & \multicolumn{2}{c}{Matched-gain GPL} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Seed & Gain & $U$ & Gain & $U$ & Gain & $U$ \\
+\midrule
+0 & 0.74 & 87.88 & 0.24 & 88.03 & 1.40 & 85.96 \\
+1 & 1.72 & 87.50 & 1.05 & 87.89 & 1.67 & 86.19 \\
+2 & 1.67 & 87.75 & 0.49 & 87.87 & 1.10 & 86.65 \\
+3 & 1.31 & 87.91 & 0.96 & 87.99 & 2.56 & 85.59 \\
+4 & 1.12 & 87.88 & 0.09 & 88.09 & 1.16 & 86.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Distillation Sample Controls}
+\label{sec:s_r1_controls}
+\begin{table}[htbp]
+\caption{Unseen-panel $U$ for S1 mechanism controls across the five update seeds. GA uses $\lambda_g=1$.}
+\label{tab:s_r1_p4}
+\centering\footnotesize
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+Seed & GA & Symmetric KD & Random-subset KD & Fake-only KD \\
+\midrule
+0 & 87.45 & 86.95 & 87.03 & 86.21 \\
+1 & 86.86 & 86.06 & 86.18 & 85.59 \\
+2 & 87.16 & 86.48 & 85.64 & 85.65 \\
+3 & 87.18 & 86.38 & 86.37 & 86.21 \\
+4 & 87.22 & 86.50 & 87.18 & 86.47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Source Pairing and Largest-Face Crops}
+\label{sec:s_r1_crops}
+
+\begin{table}[htbp]
+\caption{Sealed unseen-panel $U$ on S1 by update seed for both registered shortcut controls.}
+\label{tab:s_r1_p5}
+\centering\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}rcccccccc@{}}
+\toprule
+& \multicolumn{4}{c}{Source-paired sampling} & \multicolumn{4}{c}{Largest-face crops} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Seed & Seq.\ FT & LwF & GA & GA+LwF & Seq.\ FT & LwF & GA & GA+LwF \\
+\midrule
+0 & 85.13 & 87.08 & 87.52 & 87.43 & 86.11 & 87.49 & 88.21 & 88.05 \\
+1 & 85.81 & 87.32 & 88.11 & 87.83 & 84.27 & 87.03 & 87.93 & 87.62 \\
+2 & 86.47 & 87.28 & 87.95 & 87.76 & 85.89 & 87.20 & 87.84 & 87.76 \\
+3 & 84.95 & 86.74 & 87.45 & 87.23 & 85.56 & 87.46 & 87.95 & 87.83 \\
+4 & 84.52 & 85.49 & 87.25 & 86.57 & 84.68 & 87.33 & 88.09 & 87.86 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+The score-shift audit in Table~\ref{tab:s_r1_shifts} is post hoc. For genuine inputs it records the absolute log-odds shift. For manipulated inputs it records the downward log-odds shift, using zero for an increase. The reference is the clean checkpoint scored at WiSE-FT $\alpha=0$. We clip probabilities to $[10^{-6}, 1-10^{-6}]$ before transforming them. For WildDeepfake we take log-odds after averaging frame probabilities. Each DeepFakeFace item supplies one image. The three DeepFakeFace groups share the same genuine images. The table describes the observed panel samples at seed 0.
+
+\begin{table}[htbp]
+\caption{Observed log-odds shift percentiles and sample maxima on the seed-0 unseen panel.}
+\label{tab:s_r1_shifts}
+\centering\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lllcccccc@{}}
+\toprule
+ & & & \multicolumn{3}{c}{Genuine absolute} & \multicolumn{3}{c}{Fake downward} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+Condition & Method & Panel & 95th & 99th & Max & 95th & 99th & Max \\
+\midrule
+Source-paired & Seq.\ FT & WDF & 2.67 & 3.48 & 4.97 & 2.42 & 3.11 & 3.96 \\
+Source-paired & Seq.\ FT & DFF Inpaint. & 2.49 & 3.54 & 5.06 & 3.45 & 4.44 & 5.59 \\
+Source-paired & Seq.\ FT & DFF Swap & 2.49 & 3.54 & 5.06 & 2.54 & 3.66 & 5.18 \\
+Source-paired & Seq.\ FT & DFF T2I & 2.49 & 3.54 & 5.06 & 4.09 & 5.18 & 6.11 \\
+Source-paired & GA+LwF & WDF & 1.33 & 1.64 & 1.80 & 1.32 & 1.54 & 1.73 \\
+Source-paired & GA+LwF & DFF Inpaint. & 1.43 & 1.96 & 3.22 & 1.72 & 2.07 & 2.98 \\
+Source-paired & GA+LwF & DFF Swap & 1.43 & 1.96 & 3.22 & 1.44 & 1.78 & 2.25 \\
+Source-paired & GA+LwF & DFF T2I & 1.43 & 1.96 & 3.22 & 2.37 & 2.80 & 3.81 \\
+Largest-face & Seq.\ FT & WDF & 2.02 & 2.65 & 4.07 & 2.17 & 2.64 & 3.39 \\
+Largest-face & Seq.\ FT & DFF Inpaint. & 1.61 & 2.89 & 4.52 & 2.34 & 3.15 & 4.59 \\
+Largest-face & Seq.\ FT & DFF Swap & 1.61 & 2.89 & 4.52 & 1.71 & 2.59 & 3.90 \\
+Largest-face & Seq.\ FT & DFF T2I & 1.61 & 2.89 & 4.52 & 3.25 & 4.19 & 5.29 \\
+Largest-face & GA+LwF & WDF & 1.30 & 1.54 & 1.78 & 1.40 & 1.58 & 1.69 \\
+Largest-face & GA+LwF & DFF Inpaint. & 1.09 & 1.46 & 3.29 & 1.36 & 1.70 & 2.40 \\
+Largest-face & GA+LwF & DFF Swap & 1.09 & 1.46 & 3.29 & 1.25 & 1.50 & 1.76 \\
+Largest-face & GA+LwF & DFF T2I & 1.09 & 1.46 & 3.29 & 1.80 & 2.41 & 3.31 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\FloatBarrier
 \bibliographystyle{IEEEtran}
 \bibliography{references}
-
 \end{document}

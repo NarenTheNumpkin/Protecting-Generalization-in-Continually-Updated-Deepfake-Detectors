@@ -45,7 +45,25 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from common import FrameSet, embed, few_shot, frames, gend_loss, load_model, load_registration, score, score_panel, trainable_state, videos
+from common import (
+    AMP_DTYPE,
+    DEVICE,
+    NUM_WORKERS,
+    FrameSet,
+    autocast_ctx,
+    embed,
+    empty_device_cache,
+    few_shot,
+    frames,
+    gend_loss,
+    load_model,
+    load_registration,
+    paired_few_shot,
+    score,
+    score_panel,
+    trainable_state,
+    videos,
+)
 
 OUT = paths.RUNS
 
@@ -99,13 +117,13 @@ def sample_vmf(mu, kappa, n):
 def extract(model, video_list, per_video=8, batch=128):
     model.eval()
     items = frames(video_list, per_video)
-    dl = DataLoader(FrameSet(items, model.feature_extractor.preprocess, False), batch_size=batch, num_workers=8)
+    dl = DataLoader(FrameSet(items, model.feature_extractor.preprocess, False), batch_size=batch, num_workers=NUM_WORKERS)
     zs, ys = [], []
     for x, y, _ in dl:
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            _, z = embed(model, x.cuda(non_blocking=True))
+        with autocast_ctx():
+            _, z = embed(model, x.to(DEVICE, non_blocking=(DEVICE.type == "cuda")))
         zs.append(z.float())
-        ys.append(y.cuda())
+        ys.append(y.to(DEVICE))
     return torch.cat(zs), torch.cat(ys), items
 
 
@@ -218,7 +236,7 @@ def gpl_nce(z, y, centers, tau):
 
 def setup_gpl(model, args):
     x = model.feature_extractor.preprocess(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (256, 256)))
-    wm = WatermarkGenerator(tuple(x.shape[-2:]), args.gpl_lam_w).cuda()
+    wm = WatermarkGenerator(tuple(x.shape[-2:]), args.gpl_lam_w).to(DEVICE)
     model.feature_extractor = WMExtractor(model.feature_extractor, wm)
     for n, p in model.named_parameters():
         p.requires_grad = n.startswith("feature_extractor.wm.")  # backbone and classifier frozen (GPL Sec. 5.1)
@@ -227,21 +245,32 @@ def setup_gpl(model, args):
 
 # ----------------------------------------------------------------------------- fisher
 
-def fisher_diag(model, video_list, n_batches=40, batch=16):
+def fisher_diag(model, video_list, n_batches=40, batch=16, mode="legacy"):
+    """Estimate diagonal empirical Fisher information for trainable parameters.
+    mode='legacy' reproduces the submitted runs (batch-mean squared grad divided by fixed cap 40).
+    mode='actual_batch' divides by the actual number of processed batches.
+    mode='per_sample' sums exact per-example squared NLL gradients divided by total sample count."""
     model.train()
     items = frames(video_list, 8)
-    dl = DataLoader(FrameSet(items, model.feature_extractor.preprocess, False), batch_size=batch, shuffle=True, num_workers=8)
+    bs = 1 if mode == "per_sample" else batch
+    dl = DataLoader(FrameSet(items, model.feature_extractor.preprocess, False), batch_size=bs, shuffle=True, num_workers=NUM_WORKERS)
     params = {n: p for n, p in model.named_parameters() if p.requires_grad}
     fis = {n: torch.zeros_like(p) for n, p in params.items()}
+    limit = (n_batches * batch) if mode == "per_sample" else n_batches
+    seen = 0
     for b, (x, y, _) in enumerate(dl):
-        if b >= n_batches:
+        if b >= limit:
             break
         model.zero_grad()
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            logits, _ = embed(model, x.cuda())
-        F.cross_entropy(logits.float(), y.cuda()).backward()
+        with autocast_ctx():
+            logits, _ = embed(model, x.to(DEVICE))
+        F.cross_entropy(logits.float(), y.to(DEVICE)).backward()
         for n, p in params.items():
-            fis[n] += p.grad.detach() ** 2 / n_batches
+            fis[n] += p.grad.detach() ** 2
+        seen += 1
+    denom = float(n_batches) if mode == "legacy" else float(max(seen, 1))
+    for n in fis:
+        fis[n] /= denom
     model.zero_grad()
     return fis
 
@@ -251,9 +280,17 @@ def fisher_diag(model, video_list, n_batches=40, batch=16):
 def train_task(model, prev, train_videos, args, mem=None, fisher=None, anchor=None, centers=None):
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.Adam(params, lr=args.lr)
-    items = frames(train_videos)
+    # Balance per-video frame counts if real/fake frame densities differ by >1.5x (e.g., FF 32fr reals vs DF40 8fr fakes)
+    r_cnts = [len(os.listdir(d)) for d, lab in train_videos if lab == 0]
+    f_cnts = [len(os.listdir(d)) for d, lab in train_videos if lab == 1]
+    per_vid = None
+    if r_cnts and f_cnts:
+        mr, mf = float(np.median(r_cnts)), float(np.median(f_cnts))
+        if max(mr, mf) / max(min(mr, mf), 1.0) > 1.5:
+            per_vid = max(1, int(round(min(mr, mf))))
+    items = frames(train_videos, per_video=per_vid)
     dl = DataLoader(FrameSet(items, model.feature_extractor.preprocess, True), batch_size=args.batch,
-                    shuffle=True, drop_last=True, num_workers=8)
+                    shuffle=True, drop_last=True, num_workers=NUM_WORKERS)
     total = args.epochs * len(dl)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: 0.5 * (1 + math.cos(math.pi * s / total)))
     m = args.method
@@ -261,14 +298,16 @@ def train_task(model, prev, train_videos, args, mem=None, fisher=None, anchor=No
     if mem is not None:  # features of the training frames under the model at task start (for drift)
         z_old_cache, y_cache, _ = extract(prev, train_videos, per_video=None)
     log = []
-    torch.cuda.reset_peak_memory_stats()
+    if DEVICE.type == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     t_task = time.time()
     for ep in range(args.epochs):
         model.train()
         t0, agg = time.time(), {}
         for x, y, _ in dl:
-            x, y = x.cuda(non_blocking=True), y.cuda(non_blocking=True)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            x = x.to(DEVICE, non_blocking=(DEVICE.type == "cuda"))
+            y = y.to(DEVICE, non_blocking=(DEVICE.type == "cuda"))
+            with autocast_ctx():
                 logits, z = embed(model, x)
                 if m in ("lwf", "featkd", "radial", "realkd", "radial_lwf", "realkd_lwf", "featkd_lwf", "fakekd", "randkd", "gpl"):
                     with torch.no_grad():
@@ -319,8 +358,11 @@ def train_task(model, prev, train_videos, args, mem=None, fisher=None, anchor=No
                 terms["kd"] = kd.item()
             if m == "ewc":
                 pen = sum((fisher[n] * (p - anchor[n]) ** 2).sum() for n, p in model.named_parameters() if p.requires_grad)
-                loss = loss + args.lam * pen
+                weighted_pen = args.lam * pen
+                loss = loss + weighted_pen
                 terms["ewc"] = pen.item()
+                terms["ewc_weighted"] = weighted_pen.item()
+                terms["ewc_ratio"] = weighted_pen.item() / max(abs(terms["gend"]), 1e-8)
             if mem is not None:
                 zr, yr = replay_batch(mem, args.replay)
                 rep = F.cross_entropy(model.model(zr).float(), yr)  # head only: replayed features are fixed vectors
@@ -338,7 +380,8 @@ def train_task(model, prev, train_videos, args, mem=None, fisher=None, anchor=No
             z_old_cache = z_new
         log.append({"epoch": ep, "sec": round(time.time() - t0, 1), **{k: round(v, 5) for k, v in agg.items()}})
         print(json.dumps(log[-1]), flush=True)
-    log.append({"task_train_sec": round(time.time() - t_task, 1), "peak_mem_gib": round(torch.cuda.max_memory_allocated() / 2**30, 3),
+    peak_gib = round(torch.cuda.max_memory_allocated() / 2**30, 3) if DEVICE.type == "cuda" else 0.0
+    log.append({"task_train_sec": round(time.time() - t_task, 1), "peak_mem_gib": peak_gib,
                 "n_trainable": int(sum(p.numel() for p in params)), "n_frames": len(items)})
     print(json.dumps(log[-1]), flush=True)
     return log
@@ -354,25 +397,27 @@ def unique_tasks(stream):
     return list(dict.fromkeys(base(t) for t in stream))
 
 
-def session_shot(reg, token, seed, n):
+def session_shot(reg, token, seed, n, paired=False, crop_mode="mask"):
     """Few-shot set of a stream token. "DFDCP#k": k-th of disjoint n+n sessions from a seeded shuffle of the pool."""
     if "#" not in token:
-        return few_shot(reg, token, seed, n_real=n, n_fake=n)
+        if paired:
+            return paired_few_shot(reg, token, seed, n_real=n, n_fake=n, crop_mode=crop_mode)
+        return few_shot(reg, token, seed, n_real=n, n_fake=n, crop_mode=crop_mode), None
     task, k = token.split("#")
     rng = random.Random(f"{task}-{seed}-sessions")
     out = []
     for lab in (0, 1):
-        pool = sorted(videos(reg, task, "fit", lab))
+        pool = sorted(videos(reg, task, "fit", lab, crop_mode=crop_mode))
         rng.shuffle(pool)
         part = pool[(int(k) - 1) * n: int(k) * n]
         assert len(part) == n, (token, lab, len(pool))
         out += part
-    return out
+    return out, None
 
 
-def evaluate_all(model, reg, stream, role="dev", tasks=None):
-    out = {t: score(model, videos(reg, t, role)) for t in (unique_tasks(stream) if tasks is None else list(dict.fromkeys(base(t) for t in tasks)))}
-    out["FSh_probe"] = score(model, videos(reg, "FSh_probe", "dev"))  # FSh probe only exists as dev
+def evaluate_all(model, reg, stream, role="dev", tasks=None, crop_mode="mask"):
+    out = {t: score(model, videos(reg, t, role, crop_mode=crop_mode)) for t in (unique_tasks(stream) if tasks is None else list(dict.fromkeys(base(t) for t in tasks)))}
+    out["FSh_probe"] = score(model, videos(reg, "FSh_probe", "dev", crop_mode=crop_mode))  # FSh probe only exists as dev
     return out
 
 
@@ -403,10 +448,14 @@ def main():
     ap.add_argument("--gpl-lam-g", type=float, default=1.0)  # J3 GPL: projection intensity (1 = remove the conflicting component)
     ap.add_argument("--gpl-lam-w", type=float, default=1.0)  # J3 GPL: watermark scale (theta_W is learned, so only a parametrisation)
     ap.add_argument("--gpl-k", type=int, default=25)  # J3 GPL: N_c = 25 base cluster centres per class
+    ap.add_argument("--ewc-mode", default="legacy", choices=["legacy", "actual_batch", "per_sample"])  # Revision: Fisher normalization check
+    ap.add_argument("--paired", action="store_true")  # Revision: source-paired real/fake few-shot sampling
+    ap.add_argument("--crop-mode", default="mask", choices=["mask", "largest"])  # Revision: label-independent training/eval crops
     args = ap.parse_args()
 
     # share the GPU with the GenD retrain safely: an OOM here must never hit the other process
-    torch.cuda.set_per_process_memory_fraction(float(os.environ.get("RADIAL_GPU_FRACTION", "0.42")))
+    if DEVICE.type == "cuda":
+        torch.cuda.set_per_process_memory_fraction(float(os.environ.get("RADIAL_GPU_FRACTION", "0.42")))
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
     reg = load_registration()
@@ -424,7 +473,7 @@ def main():
     results = {"stages": [], "args": vars(args)}
 
     # base task (already learned by the checkpoint): memory / Fisher from a fixed FF fit subset
-    base_videos = few_shot(reg, stream[0], seed=1000 + args.seed, n_real=100, n_fake=100)
+    base_videos = few_shot(reg, stream[0], seed=1000 + args.seed, n_real=100, n_fake=100, crop_mode=args.crop_mode)
     mem = fisher = anchor = centers = None
     if args.method == "gpl":  # base-task cluster centres of genuine and manipulated features (GPL Sec. 4.1)
         z, y, _ = extract(model, base_videos)
@@ -433,18 +482,32 @@ def main():
         z, y, _ = extract(model, base_videos)
         mem = build_memory(z, y, args.k)
     if args.method == "ewc":
-        fisher, anchor = fisher_diag(model, base_videos), {n: p.detach().clone() for n, p in model.named_parameters() if p.requires_grad}
+        fisher, anchor = fisher_diag(model, base_videos, mode=args.ewc_mode), {n: p.detach().clone() for n, p in model.named_parameters() if p.requires_grad}
     merged = trainable_state(model) if args.method == "lnmerge" else None
 
     base_tasks = [stream[1]] if (args.eval_light and args.method not in ("none", "joint")) else None
-    results["stages"].append({"after": stream[0], "dev": evaluate_all(model, reg, stream, args.eval_role, base_tasks)})
+    # Cache identical base-stage evaluations across runs sharing (init, eval_role, crop_mode, target_tasks)
+    cache_dir = os.path.join(OUT, "_base_cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    eval_keys = sorted(unique_tasks(stream) if base_tasks is None else base_tasks)
+    if args.eval_role == "dev" and "FSh_probe" not in eval_keys:
+        eval_keys = eval_keys + ["FSh_probe"]
+    cache_tag = f"{os.path.basename(args.init)}_{args.eval_role}_{args.crop_mode}_{'_'.join(eval_keys)}".replace("/", "_")
+    cache_file = os.path.join(cache_dir, f"{cache_tag}.json")
+    if args.method != "none" and os.path.isfile(cache_file):
+        base_dev = json.load(open(cache_file))
+    else:
+        base_dev = evaluate_all(model, reg, stream, args.eval_role, base_tasks, crop_mode=args.crop_mode)
+        json.dump(base_dev, open(cache_file, "w"))
+    results["stages"].append({"after": stream[0], "dev": base_dev})
     if args.method == "joint":  # oracle: one run on the union of all few-shot sets (FF sample + every incremental task)
-        union = few_shot(reg, stream[0], seed=3000 + args.seed, n_real=args.shots, n_fake=args.shots)
+        union = few_shot(reg, stream[0], seed=3000 + args.seed, n_real=args.shots, n_fake=args.shots, crop_mode=args.crop_mode)
         for t in stream[1:]:
-            union += few_shot(reg, t, args.seed, n_real=args.shots, n_fake=args.shots)
+            t_vids, _ = session_shot(reg, t, args.seed, args.shots, paired=args.paired, crop_mode=args.crop_mode)
+            union += t_vids
         log = train_task(model, None, union, args)
         results["stages"].append({"after": "JOINT", "train_log": log, "n_train_videos": len(union),
-                                  "dev": evaluate_all(model, reg, stream, args.eval_role)})
+                                  "dev": evaluate_all(model, reg, stream, args.eval_role, crop_mode=args.crop_mode)})
         torch.save(trainable_state(model), f"{run}/after_JOINT.pt")
         if args.panel:
             results["panel"], preds = score_panel(model)
@@ -452,7 +515,7 @@ def main():
         json.dump(results, open(f"{run}/results.json", "w"), indent=1)
         print(json.dumps({"after": "JOINT", "dev": {t: round(v["auroc"], 4) for t, v in results["stages"][-1]["dev"].items()}}), flush=True)
         return
-    buffer = few_shot(reg, stream[0], seed=2000 + args.seed, n_real=args.mem_videos, n_fake=args.mem_videos) if args.method == "replay" else []
+    buffer = few_shot(reg, stream[0], seed=2000 + args.seed, n_real=args.mem_videos, n_fake=args.mem_videos, crop_mode=args.crop_mode) if args.method == "replay" else []
     if args.method == "none":  # no-update reference: base stage only (+ panel)
         if args.panel:
             results["panel"], preds = score_panel(model)
@@ -463,11 +526,12 @@ def main():
     print(json.dumps({"after": stream[0], "dev": {t: round(v["auroc"], 4) for t, v in results["stages"][-1]["dev"].items()}}), flush=True)
 
     for i, task in enumerate(stream[1:], start=1):
-        train_videos = session_shot(reg, task, args.seed, args.shots)
+        train_videos, pair_stats = session_shot(reg, task, args.seed, args.shots, paired=args.paired, crop_mode=args.crop_mode)
         prev = copy.deepcopy(model).eval()
         for p in prev.parameters():
             p.requires_grad = False
-        prev.to(torch.bfloat16)
+        if DEVICE.type != "cpu":
+            prev.to(AMP_DTYPE)
         n_used = len(train_videos) + len(buffer)  # videos actually trained on in this task (buffer before this task is added)
         log = train_task(model, prev, train_videos + buffer, args, mem=mem, fisher=fisher, anchor=anchor, centers=centers)
         if args.method == "replay":  # keep mem_videos genuine + mem_videos fake raw videos of this task
@@ -476,20 +540,23 @@ def main():
         if args.method == "lnmerge":  # running average over all tasks learned so far (incl. base)
             cur = trainable_state(model)
             merged = {n: (merged[n] * i + cur[n]) / (i + 1) for n in merged}
-            model.load_state_dict({n: v.cuda() for n, v in merged.items()}, strict=False)
+            model.load_state_dict({n: v.to(DEVICE) for n, v in merged.items()}, strict=False)
         if args.method in ("sdc", "radial", "radial_lwf"):
             z, y, _ = extract(model, train_videos)
             mem += build_memory(z, y, args.k)
         if args.method == "ewc":
-            f_new = fisher_diag(model, train_videos)
+            f_new = fisher_diag(model, train_videos, mode=args.ewc_mode)
             fisher = {n: fisher[n] + f_new[n] for n in fisher}
             anchor = {n: p.detach().clone() for n, p in model.named_parameters() if p.requires_grad}
         del prev
-        torch.cuda.empty_cache()
+        empty_device_cache()
         last = i == len(stream) - 1
         stage_tasks = None if (last or not args.eval_light) else [base(task), base(stream[i + 1])]
-        results["stages"].append({"after": task, "train_log": log, "n_train_videos": n_used,
-                                  "dev": evaluate_all(model, reg, stream, args.eval_role, stage_tasks)})
+        stage_rec = {"after": task, "train_log": log, "n_train_videos": n_used,
+                     "dev": evaluate_all(model, reg, stream, args.eval_role, stage_tasks, crop_mode=args.crop_mode)}
+        if pair_stats is not None:
+            stage_rec["pairing"] = pair_stats
+        results["stages"].append(stage_rec)
         print(json.dumps({"after": task, "dev": {t: round(v["auroc"], 4) for t, v in results["stages"][-1]["dev"].items()}}), flush=True)
         torch.save(trainable_state(model), f"{run}/after_{task}.pt")
         json.dump(results, open(f"{run}/results.json", "w"), indent=1)

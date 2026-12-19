@@ -1,0 +1,109 @@
+{
+  "target_dev_gain": 1.0273,
+  "ewc": {
+    "target_dev_gain": 1.0273,
+    "selected": {
+      "name": "ewc_actual_batch_l10000",
+      "gain": 0.8191601756393699,
+      "ewc_ratio": 0.043231109006846964,
+      "mode": "actual_batch",
+      "lambda": 10000.0
+    },
+    "runs": [
+      {
+        "name": "ewc_actual_batch_l10",
+        "gain": 1.5347447855054412,
+        "ewc_ratio": 0.000749931119355816,
+        "mode": "actual_batch",
+        "lambda": 10.0
+      },
+      {
+        "name": "ewc_actual_batch_l100",
+        "gain": 1.4644213974564206,
+        "ewc_ratio": 0.004133444299793925,
+        "mode": "actual_batch",
+        "lambda": 100.0
+      },
+      {
+        "name": "ewc_actual_batch_l1000",
+        "gain": 1.3770461213440275,
+        "ewc_ratio": 0.019887279469210047,
+        "mode": "actual_batch",
+        "lambda": 1000.0
+      },
+      {
+        "name": "ewc_actual_batch_l10000",
+        "gain": 0.8191601756393699,
+        "ewc_ratio": 0.043231109006846964,
+        "mode": "actual_batch",
+        "lambda": 10000.0
+      },
+      {
+        "name": "ewc_actual_batch_l100000",
+        "gain": 0.1012161918230318,
+        "ewc_ratio": 0.02657105561876184,
+        "mode": "actual_batch",
+        "lambda": 100000.0
+      },
+      {
+        "name": "ewc_per_sample_l10",
+        "gain": 1.5152836146171762,
+        "ewc_ratio": 0.005315153368113307,
+        "mode": "per_sample",
+        "lambda": 10.0
+      },
+      {
+        "name": "ewc_per_sample_l100",
+        "gain": 1.3368948632156725,
+        "ewc_ratio": 0.02450196487209453,
+        "mode": "per_sample",
+        "lambda": 100.0
+      },
+      {
+        "name": "ewc_per_sample_l1000",
+        "gain": 0.6515197498031496,
+        "ewc_ratio": 0.0424255967495538,
+        "mode": "per_sample",
+        "lambda": 1000.0
+      },
+      {
+        "name": "ewc_per_sample_l10000",
+        "gain": 0.0391232130324067,
+        "ewc_ratio": 0.02383484067932483,
+        "mode": "per_sample",
+        "lambda": 10000.0
+      },
+      {
+        "name": "ewc_per_sample_l100000",
+        "gain": 0.00701616524472574,
+        "ewc_ratio": 0.03074823781523555,
+        "mode": "per_sample",
+        "lambda": 100000.0
+      }
+    ]
+  },
+  "gpl": {
+    "selected": {
+      "rate": 0.0007,
+      "gain": 0.9226476209963937
+    },
+    "runs": [
+      {
+        "rate": 0.0002,
+        "gain": -0.02115680359567144
+      },
+      {
+        "rate": 0.0003,
+        "gain": 0.03372470305157046
+      },
+      {
+        "rate": 0.0005,
+        "gain": 0.2075415515761699
+      },
+      {
+        "rate": 0.0007,
+        "gain": 0.9226476209963937
+      }
+    ]
+  }
+}

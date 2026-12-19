@@ -59,6 +59,11 @@ def try_choice():
         ch["chosen"][fam] = {"setting": cands[best], "reuse_existing": cands[best] == default}
     json.dump(ch, open(CHOICE, "w"), indent=1)
     print("J4 choice", json.dumps(ch), flush=True)
+    add_matched_jobs(ch)
+    return True
+
+
+def add_matched_jobs(ch):
     for fam, c in ch["chosen"].items():
         if c["reuse_existing"]:
             continue
@@ -69,7 +74,6 @@ def try_choice():
                          "cmd": [PY, "stream.py", "--method", fam, "--tag", "j4_matched", "--run-name", f"{name}_seed{s}", "--init", INIT,
                                  "--eval-role", "test", "--panel", "--seed", str(s)] + extra,
                          "done": (lambda n=f"{name}_seed{s}": finished(f"{R}/runs/j4_matched/{n}/results.json", False))})
-    return True
 
 
 def next_job():
@@ -106,6 +110,9 @@ def worker(wid):
 
 
 if __name__ == "__main__":
+    if os.path.exists(CHOICE):
+        with open(CHOICE) as choice_file:
+            add_matched_jobs(json.load(choice_file))
     ts = [threading.Thread(target=worker, args=(i,)) for i in range(2)]
     for t in ts:
         t.start()

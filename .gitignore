@@ -1,6 +1,9 @@
-# Python
+# Python & OS
 __pycache__/
 *.pyc
+.venv/
+.DS_Store
+~$*
 # external code and data (see README)
 third_party/
 data/
@@ -11,6 +14,8 @@ experiments/runs/
 experiments/analysis_*/
 experiments/logs_j1/
 experiments/weights/
+results/revision_r1/
+results/*.tar.gz
 *.log
 *.pt
 *.ckpt
@@ -45,3 +50,14 @@ report/template.docx
 report/out/
 report/figs/
 report/_*
+# local peer-review, submission bundles and IEEE Access build copies
+/access_paper.pdf
+/Reviewer_Comments.pdf
+/HANDOFF_REVISION_R1.md
+/Protecting_Generalization_IEEE_Access/
+/resubmission_package/
+/resubmission_package.zip
+paper/CURRENT_PROCESSES_STATUS.md
+paper/REBUTTALS_ADDRESSED_SO_FAR.md
+paper/RESPONSE_TO_REVIEWERS.md
+paper/REVIEW_REVISION_PLAN.md

@@ -1,6 +1,5 @@
 """Assemble the local reproducibility package (not published anywhere): split manifests, registrations with hashes,
 code, per-run results, predictions, trainable-parameter checkpoints and analysis summaries. No video, image or face crop
-import paths
 from any dataset is included. Usage: python make_release.py <out_dir>"""
 
 import hashlib
@@ -8,6 +7,8 @@ import json
 import os
 import shutil
 import sys
+
+import paths
 
 R = paths.EXPERIMENTS
 PJ = paths.PAPER

@@ -3,7 +3,7 @@
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{textcomp}
-\usepackage{xcolor}
+\usepackage{adjustbox}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
@@ -12,6 +12,13 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \newtheorem{proposition}{Proposition}
+\makeatletter
+\input{t1times.fd}
+\input{t1pcr.fd}
+\makeatother
+\DeclareFontShape{T1}{formata}{m}{sl}{<->ssub*formata/m/it}{}
+\DeclareFontShape{T1}{times}{m}{sc}{<->ssub*times/m/n}{}
+\DeclareFontShape{T1}{pcr}{n}{n}{<->ssub*pcr/m/n}{}
 
 \usepackage{bm}
 \makeatletter
@@ -35,28 +42,29 @@
 \setcounter{dbltopnumber}{2}
 
 \newcommand{\ffpp}{FF{+}{+}}
-\definecolor{oursblue}{HTML}{2A78D6}
-\definecolor{genc}{HTML}{9A9893}
-\definecolor{fakc}{HTML}{EB6834}
-\definecolor{gradc}{HTML}{1BAF7A}
+\newlength{\accessabstractwidth}
+\setlength{\accessabstractwidth}{\dimexpr\titlewidth-10pt\relax}
+\let\abstractwidth\accessabstractwidth
 
 \begin{document}
-\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
-\doi{10.1109/ACCESS.2024.0429000}
+\history{Revised manuscript for peer review.}
+\doi{Pending assignment}
 
-\title{Protecting Generalization in Continually Updated Deepfake Detectors}
+\def\thevol{XX}
+\def\theyear{XXXX}
+\title{Evaluating Genuine Sample Alignment for Protecting Cross-Dataset Generalization in Continually Updated Deepfake Detectors}
 \author{\uppercase{Naren Medarametla}\authorrefmark{1}, \uppercase{Ramineni Durga Sai Sumanth}\authorrefmark{1}, AND \uppercase{Kowsigan M}\authorrefmark{1}}
 
 \address[1]{School of Computer Science and Engineering, Vellore Institute of Technology, Chennai 600127, India (e-mail: naren.medarametla2023@vitstudent.ac.in; durga.sai2023@vitstudent.ac.in; kowsigan.m@vit.ac.in)}
 
 \markboth
-{Medarametla \headeretal: Protecting Generalization in Continually Updated Deepfake Detectors}
-{Medarametla \headeretal: Protecting Generalization in Continually Updated Deepfake Detectors}
+{Medarametla \headeretal: Evaluating Genuine Sample Alignment in Continually Updated Deepfake Detectors}
+{Medarametla \headeretal: Evaluating Genuine Sample Alignment in Continually Updated Deepfake Detectors}
 
 \corresp{Corresponding author: Kowsigan M (e-mail: kowsigan.m@vit.ac.in).}
 
 \begin{abstract}
-Deepfake detectors built on vision foundation models generalize across benchmarks, but new forgeries keep appearing and a deployed detector must be updated with a few examples of them. We study what such updates cost and how to limit the cost without storing past data. Sequential few-shot updates of a state-of-the-art detector that tunes only the layer-normalization parameters of a frozen vision-language encoder barely reduce performance on the learned datasets, but they lower detection of forgeries that are never trained and shift the decision threshold of the original task. We adapt genuine-sample alignment, introduced for continual fake-audio detection, which keeps the previous model's features of genuine faces while manipulated faces adapt, and combine it with logit distillation. On two sealed unseen datasets, this update keeps the area under the receiver operating characteristic curve on unseen forgeries within 0.19 points of the never-updated detector on average over five training seeds, 0.99 points above learning without forgetting and 2.58 points above plain fine-tuning, and it exceeds a re-implementation of a recent generalization-preserving method in every setting. The advantage holds when competitors are tuned to learn as much and grows over nine updates. Controls that align as many random or manipulated faces show that the genuine class is what matters, and a ranking-margin analysis offers a conditional explanation. Retention is incomplete and uneven: text-to-image faces still lose 4.7 points, new datasets are learned less completely than with plain fine-tuning, and thresholds selected on development data do not transfer to unseen data.
+Few-shot updates can change how a deepfake detector ranks unfamiliar forgeries and how many it detects at a fixed threshold. We study GenD as it learns DFDC-Preview, DeepFakeDetection and Celeb-DF from 25 genuine and 25 manipulated videos per task. These three datasets already score 85.7--97.4 AUROC before updating. We evaluate genuine-sample alignment (GA), adapted from continual fake-audio detection, with and without logit distillation (LwF). Across five update seeds from one base checkpoint, GA+LwF scores 2.58 AUROC points above sequential fine-tuning and 0.99 above LwF on a two-dataset unseen panel. Its change from the never-updated detector is $-0.19$ points (95\% interval $[-0.62,+0.30]$). Text-to-image faces lose 4.66 points. Among the matched GA, LwF and fine-tuning settings in the original comparison, GA alone achieves the highest panel score. Ranking and operating performance differ. A threshold targeting 5\% false positives on development data flags 22.7\% of genuine WildDeepfake sequences after GA+LwF. Calibrating on the last task raises unseen expected calibration error from 0.081 to 0.167. These results quantify the trade-off between learning, ranking and threshold transfer on this stream.
 \end{abstract}
 
 \begin{keywords}
@@ -73,7 +81,7 @@ Continual learning, deepfake detection, face forgery detection, foundation model
 
 Generalization does not remove the need to update a detector. New generators and face-swapping tools appear continuously, and an operator who collects a handful of examples of a new forgery will want the detector to learn them. The GenD authors acknowledge this limitation explicitly, noting that new forgery methods would require complete retraining. Continual face forgery detection has been studied~\cite{kim2021cored,pan2023dfil,zhang2025gpl}, mostly with ImageNet-pretrained convolutional backbones, and most of this work measures forgetting on the datasets already learned; GPL~\cite{zhang2025gpl} also considers forgeries outside the training stream. In continual fake-audio detection, DFWF~\cite{ma2021dfwf} observed that genuine speech is more consistent across conditions than spoofed speech and aligned the embeddings of genuine samples between the previous and the current model. For a visual detector whose main asset is generalization to manipulations it has never seen, two questions remain open: how much of that generalization does each update destroy, and does preserving the genuine class protect it, and why?
 
-This paper answers these questions with a controlled study. First, we measure the cost of updating a generalizable foundation-model detector: sequential few-shot updating of GenD learns each new dataset and barely forgets the earlier ones, yet it reduces detection of a never-trained manipulation by 7.8 AUROC points and shifts the decision threshold of the original task. Second, we adapt DFWF's genuine-sample alignment (GA) to this setting, combined with logit distillation from learning without forgetting (LwF)~\cite{li2018lwf}, and test whether it protects generalization to forgeries that are never trained. At matched plasticity it retains more than a stronger LwF or a gentler fine-tuning, and on stream S1 alignment alone with a development-selected weight is slightly better than the combination. Controls that align as many random or manipulated faces show that the benefit depends on the genuine class, which the original audio work did not test, and a ranking-margin argument gives a conditional explanation of why preserving genuine scores can protect unseen forgeries; it supports, but does not uniquely establish, the genuine-specific mechanism. Third, we compare GA+LwF with a re-implementation of GPL~\cite{zhang2025gpl}, the closest generalization-preserving visual method, on the same detector, and examine the result over five training seeds, three task orders, a second foundation encoder, regularization strengths, matched levels of plasticity, data regimes, image degradations and a nine-update stream. Fourth, the evaluation is controlled: splits are identity disjoint, development and confirmation are separated, decision rules were recorded before the corresponding runs, and confirmation uses a GenD model retrained with clean checkpoint selection, sealed test splits and two sealed unseen datasets. Along the way we document reproducibility findings about the base model and the benchmarks that affect any continual evaluation built on them. The published work most closely related to ours is DFWF~\cite{ma2021dfwf}, which introduced the update objective for fake-audio detection, and GPL~\cite{zhang2025gpl}, which preserves generalization during continual visual deepfake detection. What is new here is the evidence: that genuine-sample alignment protects detection of never-trained forgeries in a visual foundation-model detector, that the genuine class rather than a weaker constraint explains this, and that it outperforms GPL under an identical protocol.
+We quantify three outcomes separately. First, on a development probe, sequential updating reduces FaceShifter AUROC by 7.8 points despite modest forgetting on the learned tasks. Second, we measure how genuine-feature alignment changes unseen ranking at a given development gain. Historical distribution preserving already used real-face distillation in continual visual forgery detection~\cite{sun2023hdp}, and DFWF introduced the genuine-only alignment objective for audio~\cite{ma2021dfwf}. Our contribution is an empirical comparison on a LayerNorm-tuned foundation detector, including equal-count alignment controls, five update seeds on the primary stream and a breakdown by unseen forgery family. Third, we measure what the ranking differences imply at low false-positive rates and document how source selection and face cropping affect the measurements. The primary stream covers three established video datasets that the base detector already ranks well. A revision experiment screens four DF40 families and tests standalone and appended updates on the hardest candidate.
 
 The remainder of the paper is organized as follows. Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} formalizes the setting and describes the detector, the update objective and a ranking-margin analysis. Section~\ref{sec:setup} describes data, baselines and protocol, Section~\ref{sec:results} reports the results and Section~\ref{sec:discussion} discusses implications and limitations.
 
@@ -81,15 +89,15 @@ The remainder of the paper is organized as follows. Section~\ref{sec:related} re
 \label{sec:related}
 
 \subsection{Generalizable face forgery detection}
-Early detectors learned manipulation-specific artifacts and generalized poorly across datasets~\cite{rossler2019faceforensics,yan2023deepfakebench}. Detectors that adapt large pretrained encoders, for example through lightweight adapters or low-rank residual subspaces, are now the strongest cross-dataset performers. GenD~\cite{yermakov2026gend} shows that tuning LayerNorm parameters with L2-normalized features and metric learning suffices for state-of-the-art generalization, and it identifies paired genuine and manipulated training data as essential against shortcut learning. All of these works train once and evaluate statically; none addresses how the model should be updated afterwards.
+Early detectors learned manipulation-specific artifacts and generalized poorly across datasets~\cite{rossler2019faceforensics,yan2023deepfakebench}. Detectors that adapt large pretrained encoders, for example through orthogonal low-rank residual subspaces, have achieved strong cross-dataset results~\cite{yan2025effort}. GenD~\cite{yermakov2026gend} shows that tuning LayerNorm parameters with L2-normalized features and metric learning suffices for state-of-the-art generalization, and it identifies paired genuine and manipulated training data as essential against shortcut learning. All of these works train once and evaluate statically; none addresses how the model should be updated afterwards.
 
 \subsection{Continual forgery detection}
-CoReD~\cite{kim2021cored} transfers knowledge between tasks with teacher and student representation distillation, and DFIL~\cite{pan2023dfil} combines exemplar replay with domain-invariant forgery clues; later methods preserve historical feature distributions, replay sparse sets of past images or prompt a frozen CLIP model. GPL~\cite{zhang2025gpl} freezes the backbone and learns an input watermark with generalization-constrained gradient projection; it explicitly aims to preserve generalization to unseen forgeries without stored data, so we compare with it directly. Most of these methods rely on ImageNet-trained convolutional backbones, and several store raw face images of earlier tasks, which raises privacy and licensing concerns. Our setting starts from a detector that already generalizes, treats retention of that generalization as the primary quantity, and stores no data.
+CoReD~\cite{kim2021cored} uses teacher--student distillation, and DFIL~\cite{pan2023dfil} combines exemplar replay with domain-invariant features. Sun \textit{et al.}~\cite{sun2023hdp} preserve the real-face distribution by distillation and approximate historical forgery distributions using universal perturbations. We examine per-example angular alignment on current genuine faces in GenD and evaluate ranking against forgeries outside the stream. GPL~\cite{zhang2025gpl} instead learns an input watermark and projects its update gradient; our implementation adapts GPL to GenD and to our few-shot protocol. Prompt2Guard~\cite{laiti2024prompt2guard} conditions domain-specific visual and text prompts in a vision--language model for exemplar-free continual image detection; its CDDB-Hard setting differs in inputs, generators and evaluation from our face-video streams. CDDB varies stream length and difficulty~\cite{li2023cddb}. Domain-continual face anti-spoofing also evaluates forgetting alongside generalization to unseen domains~\cite{cai2023fas}. Modern benchmarks such as DF40~\cite{yan2024df40} provide reenactment and diffusion synthesis families beyond the face-swap stream considered here.
 
-Continual learning has also been studied for spoofed-speech detection. DFWF~\cite{ma2021dfwf} adds to the classification loss an LwF term and a positive sample alignment that aligns, by cosine similarity, the previous and the current model's embeddings of genuine utterances, motivated by the observation that genuine speech is consistent across conditions while spoofing attacks vary. It stores no old data and was evaluated on previously learned attacks of ASVspoof~2019. The genuine-anchored objective we study is therefore DFWF's objective transferred to a visual foundation-model detector. Our contribution is not the objective but a controlled answer, for visual face forgery detection, to whether and why it preserves detection of forgeries that are never trained, and how it compares with specialized visual methods.
+DFWF~\cite{ma2021dfwf} combines cosine alignment of genuine utterances with output distillation. Subsequent work studies adaptive continual updates for fake-audio detection~\cite{zhang2024rwm}. We ask how the DFWF objective affects previously unseen visual manipulations, holding the encoder, few-shot sample and update budget fixed across comparisons.
 
 \subsection{Distillation and drift in continual learning}
-LwF~\cite{li2018lwf} regularizes the outputs of the updated model on new data toward those of the previous model, and EWC~\cite{kirkpatrick2017ewc} penalizes parameter changes weighted by Fisher information. Feature distillation is usually applied to all samples or to all classes; restricting it to the class shared by all tasks, as DFWF does, is the choice that our controls examine.
+LwF~\cite{li2018lwf} regularizes the outputs of the updated model on new data toward those of the previous model, and EWC~\cite{kirkpatrick2017ewc} penalizes parameter changes weighted by Fisher information. Feature distillation is usually applied to all samples or to all classes; restricting it to the class shared by all tasks, as DFWF does, is the choice that our controls examine. Weight-space interpolation between the base and a fine-tuned endpoint is another parameter-efficient comparator motivated by robust fine-tuning under distribution shift~\cite{wortsman2022wise}. Our LayerNorm-merging baseline averages after each task and changes the starting point of the next task, whereas Section~\ref{sec:revisionbench} evaluates stagewise WiSE-FT interpolation between the base checkpoint and the sequential fine-tuning trajectory.
 
 \section{Method}
 \label{sec:method}
@@ -97,26 +105,50 @@ LwF~\cite{li2018lwf} regularizes the outputs of the updated model on new data to
 \subsection{Problem setting}
 \label{sec:problem}
 
-A detector $f_\theta$ maps a face crop to the probability that it is manipulated, and a video score is the mean over its frames. The detector is first trained on a base task $\mathcal{T}_1$ and then updated on a stream $\mathcal{T}_2,\dots,\mathcal{T}_K$. Each update sees only a few-shot sample of its own task, 25 genuine and 25 manipulated videos unless stated otherwise, and stores nothing from previous tasks. Let $A_{k,j}$ denote the video-level AUROC on task $j$ after learning task $k$. We report the average AUROC over all trained tasks after the final update, $\mathrm{AA}=\frac{1}{K}\sum_{j}A_{K,j}$, the average forgetting $\mathrm{AF}=\frac{1}{K-1}\sum_{j<K}\big(\max_{j\le k<K}A_{k,j}-A_{K,j}\big)$, in which negative values indicate backward transfer, and the mean gain obtained when a task is learned, $\frac{1}{K-1}\sum_{j\ge2}(A_{j,j}-A_{j-1,j})$. Because the area under the curve hides shifts of the operating point, we also report accuracy at the fixed threshold 0.5 (ACC@0.5), the false-positive rate on genuine videos at that threshold and the expected calibration error (ECE).
+A detector $f_\theta$ maps a face crop to the probability that it is manipulated, and a video score is the mean over its frames. The detector is first trained on a base task $\mathcal{T}_1$ and then updated on a stream $\mathcal{T}_2,\dots,\mathcal{T}_K$. Each update sees only a few-shot sample of its own task, 25 genuine and 25 manipulated videos unless stated otherwise, and stores nothing from previous tasks. Let $A_{k,j}$ denote the video-level AUROC on task $j$ after learning task $k$. We report the average AUROC over all trained tasks after the final update, $\mathrm{AA}=\frac{1}{K}\sum_{j}A_{K,j}$, the average forgetting $\mathrm{AF}=\frac{1}{K-1}\sum_{j<K}\big(\max_{j\le k<K}A_{k,j}-A_{K,j}\big)$, in which negative values indicate backward transfer, and the mean gain obtained when a task is learned, $\frac{1}{K-1}\sum_{j\ge2}(A_{j,j}-A_{j-1,j})$. Because the area under the curve hides shifts of the operating point, we also report accuracy at the fixed threshold 0.5 (ACC@0.5), the false-positive rate on genuine videos at that threshold and the expected calibration error (ECE)~\cite{guo2017calibration}. We bin predicted-class confidence in 15 equal intervals on $[0.5,1]$.
 
-The central quantity of this paper is generalization to manipulations that are absent from the whole stream. During development we monitor a probe of the FaceShifter manipulations distributed with \ffpp{}~\cite{rossler2019faceforensics}. For confirmation we define the unseen-panel score
+The central quantity of this paper is generalization to manipulations that are absent from the whole stream. During development we monitor a probe of the FaceShifter manipulations distributed with \ffpp{}~\cite{li2020faceshifter,rossler2019faceforensics}. For confirmation we define the unseen-panel score
 \begin{equation}
 U=\tfrac{1}{2}\Big(\mathrm{AUC}_{\mathrm{WDF}}+\tfrac{1}{3}\sum_{g}\mathrm{AUC}_{\mathrm{DFF},g}\Big),
 \end{equation}
-where WDF denotes WildDeepfake~\cite{zi2020wilddeepfake} and $g$ ranges over the three generators of DeepFakeFace~\cite{song2023deepfakeface}, each evaluated against the same genuine images. A good update raises AA and the gain while keeping $U$ close to, or above, the value of the never-updated detector.
+where WDF denotes WildDeepfake~\cite{zi2020wilddeepfake} and $g$ ranges over the three generators of DeepFakeFace~\cite{song2023deepfakeface}, each evaluated against the same genuine images. A good update raises AA and the gain while keeping $U$ close to, or above, the value of the never-updated detector. Table~\ref{tab:notation} summarizes the notation used throughout the paper.
+
+\begin{table}[t]
+\caption{Summary of notation. AUROC and its differences are reported in percentage points.}
+\label{tab:notation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lp{0.73\columnwidth}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\mathcal{T}_1,\dots,\mathcal{T}_K$ & Base task (\ffpp{}) and sequential few-shot update tasks.\\
+$A_{k,j}$ & Video-level AUROC on task $j$ after update stage $k$.\\
+AA, AF & Final mean trained-task AUROC and mean forgetting ($<0$: backward transfer).\\
+Gain & Mean AUROC change on each new task immediately after learning it.\\
+$U$, $U_{\mathrm{deg}}$ & Unseen-panel score (Eq.~1) on clean inputs and averaged over 13 degradations.\\
+$\lambda_g,\lambda_l$ & Weights of genuine-sample alignment ($\mathcal{L}_{\mathrm{GA}}$) and logit distillation ($\mathcal{L}_{\mathrm{LwF}}$).\\
+$w,c,\delta(x)$ & Logit-difference head weight/bias and feature angular drift $1-z_{\theta'}(x)^{\top}z_\theta(x)$.\\
+TPR, FPR, ECE & True/false positive rates at a threshold and 15-bin expected calibration error.\\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
 
 \subsection{Base detector and update objective}
-We use GenD~\cite{yermakov2026gend}. Faces are detected with GenD's RetinaFace-based pipeline, aligned from five landmarks with a margin of 1.3, resized to $224\times224$ and encoded by the CLIP ViT-L/14 vision tower. The pooled feature is L2-normalized to $z\in\mathbb{S}^{1023}$ and classified by a linear head. Only the affine parameters of every LayerNorm and the head are trainable, 104{,}450 parameters in total. GenD is trained with
+We use GenD~\cite{yermakov2026gend}. Faces are detected with GenD's RetinaFace-based pipeline~\cite{deng2020retinaface}, aligned from five landmarks with a margin of 1.3, resized to $224\times224$ and encoded by the CLIP ViT-L/14 vision tower. The pooled feature is L2-normalized to $z\in\mathbb{S}^{1023}$ and classified by a linear head. Only the affine parameters of every LayerNorm and the head are trainable, 104{,}450 parameters in total. GenD is trained with
 \begin{equation}
 \mathcal{L}_{\mathrm{GenD}}=\mathcal{L}_{\mathrm{CE}}+0.5\,\mathcal{L}_{\mathrm{unif}}+0.1\,\mathcal{L}_{\mathrm{align}},
 \end{equation}
-where $\mathcal{L}_{\mathrm{align}}$ is the mean squared distance between same-label features in a batch and $\mathcal{L}_{\mathrm{unif}}=\log\mathbb{E}\,e^{-2\|z_i-z_j\|^2}$.
+where $\mathcal{L}_{\mathrm{align}}$ is the mean squared distance between same-label features in a batch and $\mathcal{L}_{\mathrm{unif}}=\log\mathbb{E}\,e^{-2\|z_i-z_j\|^2}$~\cite{wang2020alignuniform}.
 
 When task $\mathcal{T}_t$ arrives, a frozen copy $\theta_{t-1}$ of the current model provides targets, and the LayerNorm parameters and head $\theta_t$ are optimized on the few-shot sample of $\mathcal{T}_t$. Let $\mathcal{R}$ be the genuine samples in a batch and $\bar z_i$ the feature of sample $i$ under $\theta_{t-1}$. GA penalizes angular drift of genuine features only:
 \begin{equation}
 \mathcal{L}_{\mathrm{GA}}=\frac{1}{|\mathcal{R}|}\sum_{i\in\mathcal{R}}\big(1-z_i^{\top}\bar z_i\big).
 \end{equation}
-This is the positive sample alignment of DFWF~\cite{ma2021dfwf}, written for the unit-norm GenD features. DFWF motivated it by the consistency of genuine speech across recording conditions. For a generalizable face forgery detector the same asymmetry has a direct interpretation: the detector recognizes an unseen manipulation as a departure from the distribution of genuine faces, so updates that move genuine features relocate this reference and can degrade detection of every manipulation that is not in the current batch, whereas manipulated features must move for a new manipulation to be learned. All tasks share the genuine class, so the constraint is consistent across the stream, while each task contributes different manipulated modes. Section~\ref{sec:theory} formalizes this argument.
+This is DFWF's positive sample alignment~\cite{ma2021dfwf} on unit-norm GenD features. The genuine class recurs across the stream, while the manipulated samples change with the task. This motivates testing whether preserving the features of current genuine faces helps rank manipulations absent from the updates.
 
 We add the LwF term~\cite{li2018lwf} on all samples, $\mathcal{L}_{\mathrm{LwF}}=T^2\,\mathrm{KL}\big(\sigma(\bar\ell/T)\,\|\,\sigma(\ell/T)\big)$ with logits $\ell$ and $\bar\ell$ and temperature $T=2$. The complete objective is
 \begin{equation}
@@ -127,11 +159,11 @@ With cross-entropy as the base loss this is DFWF's objective; for a fixed teache
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig_overview_access.pdf}
-\caption{Training procedure studied in this paper. (a) The detector is trained once on the base task and then updated on a stream of few-shot tasks; each update uses only the current task's 25 genuine and 25 manipulated videos, which are discarded afterwards, so no exemplars or features are stored. (b) One update (Algorithm~\ref{alg:gad}): a frozen copy of the previous model supplies targets during training only; the GenD loss acts on all faces, the genuine-sample alignment $\mathcal{L}_{\mathrm{GA}}$ (the positive sample alignment of DFWF~\cite{ma2021dfwf}) acts on genuine faces only, and the logit distillation $\mathcal{L}_{\mathrm{LwF}}$ acts on all faces and is optional (Section~\ref{sec:matched}); gradients reach only the LayerNorm affine parameters and the head. (c) Schematic intuition, not data: genuine features stay anchored on the hypersphere while features of the new manipulations move, so forgeries that are never trained keep their margin to the genuine class (Section~\ref{sec:theory}).}
+\caption{Training procedure studied in this paper. (a) The detector is trained once on the base task and then updated on a stream of few-shot tasks; each update uses only the current task's 25 genuine and 25 manipulated videos, which are discarded afterwards, so no exemplars or features are stored. (b) One update (Algorithm~\ref{alg:gad}): a frozen copy of the previous model supplies targets during training only; the GenD loss acts on all faces, the genuine-sample alignment $\mathcal{L}_{\mathrm{GA}}$ (the positive sample alignment of DFWF~\cite{ma2021dfwf}) acts on genuine faces only, and the logit distillation $\mathcal{L}_{\mathrm{LwF}}$ acts on all faces and is optional (Section~\ref{sec:matched}); gradients reach only the LayerNorm affine parameters and the head. (c) Schematic intuition, not data: genuine features stay anchored on the hypersphere while features of the new manipulations move, which motivates examining the margins of forgeries absent from training (Section~\ref{sec:theory}).}
 \label{fig:method}
 \end{figure*}
 
-\subsection{Ranking-margin analysis}
+\subsection{Conditional motivation from ranking margins}
 \label{sec:theory}
 DFWF justified genuine alignment by the consistency of genuine samples. The following elementary argument relates it directly to the detection of forgeries that are never trained. Write the detector's decision score as the logit difference $s_\theta(x)=w^{\top}z_\theta(x)+c$, where $\|z_\theta(x)\|=1$, and let $\theta'$ denote the model after an update, with head $(w',c')$.
 
@@ -159,7 +191,9 @@ Let $G$ be the distribution of genuine faces and $Q$ that of an unseen manipulat
 If $s_\theta(u)-s_\theta(r)>\epsilon_G+\epsilon_Q$, then $s_{\theta'}(u)-s_{\theta'}(r)\ge s_\theta(u)-\epsilon_Q-s_\theta(r)-\epsilon_G>0$, so the pair stays correctly ranked. Only pairs whose margin before the update lies in $(0,\epsilon_G+\epsilon_Q]$ can become misranked.
 \end{proof}
 
-Proposition~\ref{prop:auc} states that an update can damage the detection of an unseen manipulation only through pairs with a small margin, and only by an amount governed by the score shift of genuine faces, $\epsilon_G$, and of the unseen manipulated faces, $\epsilon_Q$. During an update, $\epsilon_Q$ cannot be controlled directly, because no sample of $Q$ is available, and constraining the current manipulated faces does not target $Q$ while it opposes learning them. The genuine class is different: it occurs in every task, and the genuine faces of the current task are samples of the same class on which every future and unseen comparison relies. By Proposition~\ref{prop:shift}, the representation part of $\epsilon_G$ is controlled by the angular drift of genuine features, which is exactly the quantity that $\mathcal{L}_{\mathrm{GA}}$ penalizes, while the head terms of Proposition~\ref{prop:shift} are not controlled by GA. LwF encourages output consistency on the available update samples; it does not directly guarantee a uniform bound on classifier changes or on scores of unseen data. The argument is therefore a conditional motivation rather than a guarantee. The constraint acts on the genuine faces of the current task, and it protects genuine faces of other datasets only to the extent that it transfers to them. Section~\ref{sec:drift} tests this transfer: GA trained on stream data reduces the drift of genuine faces from WildDeepfake and DeepFakeFace, which no model ever saw.
+The two propositions give sufficient conditions for pairwise ranking of individual inputs. GA penalizes \emph{mean} angular drift on genuine examples in the current minibatch. Proposition~\ref{prop:shift} also contains the movement of the trainable weight and bias. Proposition~\ref{prop:auc} assumes uniform score-shift limits for both genuine inputs and an unseen forgery distribution. Neither these uniform limits nor a bound on head movement follows from the training loss. LwF encourages output agreement on the available samples. A constant logit bias cancels from a pairwise margin, but it can still change threshold decisions. Video scoring averages frame probabilities, adding a further distinction between the single-input argument and the reported video metric. The margin and drift analyses in Section~\ref{sec:drift} describe observed behavior under these conditions.
+
+As a post hoc check on head movement, we compared the archived clean base and final S1 demo checkpoints. For the two-class head, $w=W_1-W_0$ and $c=b_1-b_0$, with base norm $\|w\|_2=17.9760$. From base to final, $(\|\Delta w\|_2,|\Delta c|)$ was $(1.0104,0.0843)$ for GA+LwF (5.62\% of $\|w\|_2$, $\cos(w',w)=0.9984$) and $(1.1197,0.0706)$ for sequential fine-tuning (6.23\%, $\cos(w',w)=0.9985$). Two observations follow. First, the head sum $\|w'-w\|+|c'-c|\approx 1.09$--$1.19$ logits is non-negligible relative to small ranking margins (most misranked pairs in Fig.~\ref{fig:margin} have margins below 2 logits), confirming that head drift can contribute to misranking and that Propositions~\ref{prop:shift}--\ref{prop:auc} provide conceptual motivation rather than a closed guarantee. Second, for typical unseen genuine angular drift ($\bar\delta\in[0.060,0.088]$ in Section~\ref{sec:drift}), the representation term $\|w\|\sqrt{2\bar\delta}\approx 6.2$--$7.5$ logits is five to seven times larger than the endpoint head displacement, showing why controlling representation drift dominates the score-shift budget in Eq.~\eqref{eq:shift}. Supplementary Table~S13 reports adjacent head displacements for the first three updates of the appended SadTalker stream. They range from 0.528 to 0.657 in weight norm for the two methods. Supplementary Table~S19 reports observed score-shift quantiles and sample maxima on the unseen panel.
 
 Algorithm~\ref{alg:gad} gives the complete update.
 
@@ -214,12 +248,12 @@ Algorithm~\ref{alg:stream} gives the continual protocol in which the update is a
 \footnotesize
 \begin{algorithmic}[1]
 \Require candidate weights $\Lambda$, target plasticity $G^{*}$ (mean gain), development splits
-\For{each $\lambda\in\Lambda$}
-  \State run Algorithm~\ref{alg:stream} on the development splits with $\lambda_g=\lambda$
-  \State $G(\lambda)\gets$ mean gain of the run
+\For{each $\lambda_g\in\Lambda$}
+  \State run Algorithm~\ref{alg:stream} on the development splits with candidate $\lambda_g$
+  \State $G(\lambda_g)\gets$ mean gain of the run
 \EndFor
-\State $\lambda^{*}\gets\arg\min_{\lambda\in\Lambda}|G(\lambda)-G^{*}|$ \Comment{ties: larger $\lambda$}
-\State \Return $\lambda^{*}$ \Comment{sealed test data and panel never used}
+\State $\lambda_g^{*}\gets\arg\min_{\lambda_g\in\Lambda}|G(\lambda_g)-G^{*}|$ \Comment{ties: larger $\lambda_g$}
+\State \Return $\lambda_g^{*}$ \Comment{sealed test data and panel never used}
 \end{algorithmic}
 \end{algorithm}
 
@@ -227,7 +261,7 @@ Algorithm~\ref{alg:stream} gives the continual protocol in which the update is a
 \label{sec:setup}
 
 \subsection{Data and preprocessing}
-Table~\ref{tab:data} lists the data. The base task is \ffpp{} c23 with its four manipulation methods, on which GenD is trained. The default stream S1 then adds DFDC-Preview~\cite{dolhansky2019dfdcpreview}, the DeepFakeDetection set (DFD) distributed with \ffpp{}~\cite{rossler2019faceforensics} and Celeb-DF~v2 (CDF)~\cite{li2020celebdf}, the order used by recent continual deepfake detection work~\cite{pan2023dfil,zhang2025gpl}. Two further orders follow the same work: S2 swaps the last two tasks (\ffpp{}, DFDC-P, CDF, DFD) and S3 learns DFD first (\ffpp{}, DFD, DFDC-P, CDF). Every split is identity disjoint. DFDC-P uses its official split after removing the two identities shared between train and test. DFD has no official split, and the widely used DeepfakeBench~\cite{yan2023deepfakebench} configuration places every DFD video in its training, validation and test sets simultaneously. We therefore divided its 28 actors into fitting, development and test groups and admitted a manipulated video involving actors $A$ and $B$ to a role only if both belong to it. For CDF, all 56 test identities also occur in non-test videos, so the fitting pool contains only identity-clean videos. In the first version of our splits, the CDF genuine samples were mostly YouTube videos while all CDF fakes derive from celebrity videos. Under this source confound, learning CDF reduced CDF accuracy. The corrected split draws genuine samples from celebrity videos only, and all reported results use it.
+Table~\ref{tab:data} lists the data. The base task is \ffpp{} c23 with its four manipulation methods, on which GenD is trained. The default stream S1 then adds DFDC-Preview~\cite{dolhansky2019dfdcpreview}, the DeepFakeDetection set (DFD) distributed with \ffpp{}~\cite{rossler2019faceforensics} and Celeb-DF~v2 (CDF)~\cite{li2020celebdf}, the order used by recent continual deepfake detection work~\cite{pan2023dfil,zhang2025gpl}. Two further orders follow the same work: S2 swaps the last two tasks (\ffpp{}, DFDC-P, CDF, DFD) and S3 learns DFD first (\ffpp{}, DFD, DFDC-P, CDF). We exclude the identified test subjects from the fitting pools of the three update datasets. DFDC-P uses its official split after removing the two identities shared between train and test. DFD has no official split, and the widely used DeepfakeBench~\cite{yan2023deepfakebench} configuration places every DFD video in its training, validation and test sets simultaneously. We therefore divided its 28 actors into fitting, development and test groups and admitted a manipulated video involving actors $A$ and $B$ to a role only if both belong to it. The CDF v1.1 fitting pool contains three coded celebrity identities. The full development pool and the official test set have disjoint video lists but share 56 coded celebrity identities. We audited cross-dataset overlap using ArcFace~\cite{deng2019arcface} embeddings of CDF and genuine DeepFakeFace images from IMDB-WIKI. At cosine thresholds of 0.35, 0.45, and 0.55, 0 of 996 alignable images matched a CDF fitting identity (maximum cosine similarity 0.2439). Across all 59 CDF identities, 3 of 996 images matched under each threshold, all to development or test identities. Section~\ref{sec:retention} also reports WildDeepfake-only results. In the first version of our splits, the CDF genuine samples were mostly YouTube videos while all CDF fakes derive from celebrity videos. Under this source confound, learning CDF reduced CDF accuracy. The corrected split draws genuine samples from celebrity videos only, and all reported results use it. The few-shot sampler draws videos independently within each class. Equal class counts and the restriction to celebrity-source reals do not require a genuine video and its manipulation to form a pair (manifest source-key inspection shows 314, 92 and 23 matched real--fake source pairs exist in the DFDC-P, DFD and CDF fitting pools, respectively).
 
 \begin{table}[t]
 \caption{Datasets, roles and numbers of genuine/manipulated videos (images for DFF). Updates draw 25 genuine and 25 manipulated videos from the fitting pool.}
@@ -242,9 +276,9 @@ Dataset & Role & Fitting pool & Development & Test \\
 \midrule
 \ffpp{} c23~\cite{rossler2019faceforensics} & Base task & 720 / 2880 & 140 / 560 & 140 / 558 \\
 DFDC-P~\cite{dolhansky2019dfdcpreview} & Update & 551 / 1599 & 262 / 272 & 230 / 424 \\
-DFD~\cite{rossler2019faceforensics} & Update & 110 / 254 & 59 / 143 & 194 / 792 \\
+DFD~\cite{dufour2019dfd,rossler2019faceforensics} & Update & 110 / 254 & 59 / 143 & 194 / 792 \\
 Celeb-DF v2~\cite{li2020celebdf} & Update & 30 / 45 & 150 / 150 & 178 / 340 \\
-FaceShifter~\cite{rossler2019faceforensics} & Dev.\ probe & \textendash & 140 / 140 & \textendash \\
+FaceShifter~\cite{li2020faceshifter,rossler2019faceforensics} & Dev.\ probe & \textendash & 140 / 140 & \textendash \\
 WildDeepfake~\cite{zi2020wilddeepfake} & Sealed unseen & \textendash & \textendash & 396 / 410 \\
 DeepFakeFace~\cite{song2023deepfakeface} & Sealed unseen & \textendash & \textendash & 1000 / 2967 \\
 \bottomrule
@@ -252,30 +286,65 @@ DeepFakeFace~\cite{song2023deepfakeface} & Sealed unseen & \textendash & \texten
 }
 \end{table}
 
-Neither WildDeepfake nor DeepFakeFace was used by GenD for training or checkpoint selection, and both were registered and sealed before any model was evaluated on them. For WildDeepfake we use the official test split. For DeepFakeFace we use a fixed random sample of 1000 genuine images and 1000 images from each of its Stable Diffusion inpainting, InsightFace face-swap and Stable Diffusion text-to-image subsets, of which 998, 1000 and 969 contained a detectable face.
+Neither WildDeepfake nor DeepFakeFace was used by GenD for training or checkpoint selection, and both were registered and sealed before any model was evaluated on them. For WildDeepfake we use the official test split. For DeepFakeFace we use a fixed random sample of 1000 genuine images and 1000 images from each of its Stable Diffusion inpainting, InsightFace face-swap and Stable Diffusion text-to-image subsets~\cite{song2023deepfakeface,deng2019arcface}, of which 998, 1000 and 969 contained a detectable face.
 
-\textit{Preprocessing.} Video datasets are processed with the GenD face pipeline at 32 frames per video. Manipulated videos of \ffpp{} and DFD are cropped with the official manipulation masks, which select the manipulated face in multi-person scenes. Without masks, the largest-face rule crops bystanders in DFD scenes such as group meetings and reduces GenD's DFD AUROC from 97.59 to 91.40. The DFD masks are distributed as fragmented MP4 files whose frame count is not readable by the standard decoder, and we remuxed them losslessly. Because masks exist only for manipulated videos, face selection depends on the label for these two datasets; Section~\ref{sec:labelindep} repeats the evaluation with label-independent largest-face crops. The unseen panel involves no masks. DFDC-P and WildDeepfake are distributed as face crops, which we re-detected and re-aligned with the same pipeline. Because WildDeepfake crops are tight, a 25\% border was added before detection, which raised the detection rate from 30\% to 99.8\% of frames; this change was fixed before the panel was scored.
+\textit{Preprocessing.} Video datasets are processed with the GenD face pipeline at 32 frames per video. Manipulated videos of \ffpp{} and DFD are cropped with the official manipulation masks, which select the manipulated face in multi-person scenes. Without masks, the largest-face rule crops bystanders in DFD scenes such as group meetings and reduces GenD's DFD AUROC from 97.59 to 91.40. The DFD masks are distributed as fragmented MP4 files whose frame count is not readable by the standard decoder, and we remuxed them losslessly. Because masks exist only for manipulated videos, face selection depends on the label for these two datasets; Section~\ref{sec:labelindep} repeats test inference with label-independent largest-face crops. The test-only audit retains the original update crops. Section~\ref{sec:r1_p5} tests label-independent crops during both update training and evaluation. The unseen panel involves no masks. DFDC-P and WildDeepfake are distributed as face crops, which we re-detected and re-aligned with the same pipeline. Because WildDeepfake crops are tight, a 25\% border was added before detection, which raised the detection rate from 30\% to 99.8\% of frames; this change was fixed before the panel was scored.
 
 \subsection{Compared methods}
-All methods start from the same detector and train the same parameters with $\mathcal{L}_{\mathrm{GenD}}$ unless stated otherwise. Sequential fine-tuning (Seq.\ FT) uses no regularizer, and head-only fine-tuning freezes the LayerNorm parameters and trains the 2{,}050 head parameters. EWC~\cite{kirkpatrick2017ewc} adds a diagonal Fisher penalty, LayerNorm merging averages the trainable parameters across tasks, and LwF~\cite{li2018lwf} adds logit distillation. Symmetric KD applies the feature distillation term to all faces, and its combination with LwF corresponds to the all-sample representation and output distillation used by CoReD-style methods~\cite{kim2021cored}. Two mechanism controls change only the samples on which features are distilled: fake-only KD distills manipulated faces, and random-subset KD distills a random subset of each batch that contains as many samples as the batch has genuine faces. Exemplar replay keeps five genuine and five manipulated raw videos from every earlier task and mixes them into training; it violates the exemplar-free constraint and serves as a reference. Joint training learns once from the union of all few-shot sets, including a few-shot sample of \ffpp{}. During development we also evaluated prototype replay with semantic drift compensation and GA combined with this prototype memory.
+Within each setting, methods start from the same detector and train the same parameters with $\mathcal{L}_{\mathrm{GenD}}$ unless stated otherwise. Sequential fine-tuning (Seq.\ FT) uses no regularizer, and head-only fine-tuning freezes the LayerNorm parameters and trains the 2{,}050 head parameters. EWC~\cite{kirkpatrick2017ewc} adds a diagonal Fisher penalty. The initial comparison squared batch-mean gradients, used a fixed denominator of 40 batches, and evaluated one penalty weight. The revision development grid varies both the Fisher estimator and penalty weight (Supplementary Table~S14). At a target immediate gain of 1.0273 points, the closest active penalty uses the batch-count-normalized Fisher with $\lambda_{\mathrm{EWC}}=10{,}000$ (gain 0.819, mean penalty ratio 0.04323). LayerNorm merging averages the trainable parameters across tasks, and LwF~\cite{li2018lwf} adds logit distillation. Symmetric KD applies the feature distillation term to all faces, and its combination with LwF corresponds to the all-sample representation and output distillation used by CoReD-style methods~\cite{kim2021cored}. Two mechanism controls change only the samples on which features are distilled: fake-only KD distills manipulated faces, and random-subset KD distills a random subset of each batch that contains as many samples as the batch has genuine faces. Exemplar replay keeps five genuine and five manipulated raw videos from every earlier task and mixes them into training; it violates the exemplar-free constraint and serves as a reference. Joint training learns once from the union of all few-shot sets, including a few-shot sample of \ffpp{}. During development we also evaluated prototype replay with semantic drift compensation~\cite{yu2020sdc} and GA combined with this prototype memory.
 
-GPL~\cite{zhang2025gpl} has no public code, so we re-implemented it from the paper and its supplement on the same detector and protocol. As in GPL, the detector is frozen during updates (here the LayerNorm parameters and head of GenD), and only a lightweight watermark generator is trained: three convolutional layers produce a sample-specific mask that modulates a learned watermark added to the input (156{,}659 parameters). The loss combines cross-entropy with GPL's hyperbolic contrastive alignment to 25 genuine and 25 manipulated cluster centers of the base task ($\lambda_{\mathrm{nce}}=0.1$, GPL's best value), and the task gradient is projected against the gradient of the divergence from the previous model whenever the two conflict. Settings that GPL does not report (zero-initialized watermark, temperature 0.1, full removal of the conflicting gradient component, exponential map of unit-norm features into the Poincar\'e ball) were fixed before any run. Because the watermark generator is a newly initialized module, its learning rate was selected on development data with a registered rule, as the configuration of GA was: $10^{-4}$ barely learned (mean gain 0.01) and $10^{-3}$ was chosen. GPL stores the base-task cluster centers, a small set of feature statistics, but no images.
+We implemented GPL from its paper and supplement~\cite{zhang2025gpl} on GenD. Fidelity to the original Xception results remains unverified. As in GPL, the detector is frozen during updates (here the LayerNorm parameters and head of GenD), and only a lightweight watermark generator is trained: three convolutional layers produce a sample-specific mask that modulates a learned watermark added to the input (156{,}659 parameters). The loss combines cross-entropy with GPL's hyperbolic contrastive alignment to 25 genuine and 25 manipulated cluster centers of the base task ($\lambda_{\mathrm{nce}}=0.1$, GPL's best value), and the task gradient is projected against the gradient of the divergence from the previous model whenever the two conflict. Settings that GPL does not report (zero-initialized watermark, temperature 0.1, full removal of the conflicting gradient component, exponential map of unit-norm features into the Poincar\'e ball) were fixed before any run. Because the watermark generator is a newly initialized module, its learning rate was selected on development data with a registered rule, as the configuration of GA was: $10^{-4}$ barely learned (mean gain 0.01) and $10^{-3}$ was chosen. GPL stores the base-task cluster centers, a small set of feature statistics, but no images. The revision development sweep selected watermark learning rate 0.0007, which achieved 0.923 immediate-gain points against the 1.0273-point target (Supplementary Table~S15).
 
 \subsection{Protocol, statistics and implementation}
-The study has three stages. Development used the released GenD checkpoint, development splits and three seeds, and it selected the configuration that was then confirmed. Confirmation used a GenD model that we retrained on \ffpp{} following the authors' recipe but selected on \ffpp{} validation data only (epoch 8), together with the sealed test splits and the sealed unseen panel. The released checkpoint was selected on a validation pool that includes Celeb-DF-family data, so its cross-dataset scores are not strictly zero-shot. The extension stage added 43 runs from the same retrained model with one training seed. A second extension, registered after an external review, added the GPL comparison, four more training seeds for the main methods and a nine-update stream (42 runs), and a third added matched-plasticity runs and the analyses requested by a second review. Every stage was registered before its runs: hypotheses, primary score, decision rules and amendments were written down and hashed, and no method, hyperparameter or preprocessing choice was made from confirmation or extension results. The registrations were stored locally with their hashes and file dates and were not deposited with an independent timestamping service, so their dates cannot be verified independently; the code, split manifests, registrations and result summaries are available at \url{https://github.com/NarenTheNumpkin/Protecting-Generalization-in-Continually-Updated-Deepfake-Detectors}. The extensions re-use the sealed data scored in the confirmation stage.
+Development used released GenD, development splits and three update seeds. The initial prototype-memory configuration missed its revised development criterion. Exploratory variants E1 and E2 led to the memory-free GA+LwF configuration. Confirmation (C1) used one FF++-validation-selected CLIP retrain (epoch 8) and the first evaluation on the sealed panel. Its amendment reduced the planned three seeds to one after some runs finished and before output inspection, according to the contemporaneous record. J1--J4 reused the panel. Table~\ref{tab:protocolmap} maps every main-paper table and figure to its exact detector, stream, seed count, frame count and planned versus descriptive/post hoc status; the supplementary material (Section~S1) records full stage hashes and extended tables (Tables~S1--S19 and Figs.~S1--S4). The registrations and amendments were hashed locally without independent timestamps. The code, split manifests, registrations and numerical summaries are available in our repository~\cite{studyrepo}.
 
-A hypothesis is confirmed if the difference in $U$ is positive and its paired 95\% bootstrap interval excludes zero. We use 2000 resamples; WildDeepfake is resampled by source video within each class, and DeepFakeFace by image, with the genuine images resampled once and shared by the three generator comparisons, as they are in the score itself. The registered hypotheses form families that are tested separately: confirmation (3), mechanism controls (3), replication (12), robustness (3), comparison with GPL (4), five seeds (5), the nine-update stream (3) and matched plasticity (2). Over the first three families together we additionally control the family-wise error rate with the Holm procedure~\cite{holm1979}, using one-sided bootstrap $p$-values from 10{,}000 resamples, and the seed and matched-plasticity families are Holm-corrected within themselves. Differences in AA on the test splits are given with paired bootstrap intervals that resample identity clusters within each class and dataset. A difference that is not significant does not show equivalence; where we state that a score is retained, we give the interval of the difference to the never-updated detector and, as an exploratory post hoc analysis, compare it with a margin of one AUROC point (Section~\ref{sec:retention}). These intervals reflect test-sample variability but not variability across training runs. For the main comparison on stream S1 we therefore also train with five seeds, which change the few-shot samples and all training randomness while keeping the initial GenD model fixed, and test differences in $U$ with one-sided paired $t$-tests across seeds, Holm-corrected over the five registered comparisons. The other settings use one seed and rely on replication across task orders, backbones, regularization strengths and data regimes.
+\begin{table*}[t]
+\caption{Protocol map for every main-paper result. All clean CLIP runs share one \ffpp{}-selected base checkpoint; seeds vary few-shot sampling and training randomness. ``Planned'' denotes hypotheses fixed before the corresponding stage ran; ``Descriptive'' and ``Post hoc'' denote analyses without prospective hypothesis confirmation.}
+\label{tab:protocolmap}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Result & Base checkpoint \& stream & Seeds & Frames/video & Stage \& status \\
+\midrule
+Table~\ref{tab:repro} & Released CLIP \& 1 clean retrain (static) & 1 & 32 (all) & Phase 0; descriptive reproduction \\
+Table~\ref{tab:dev}, Fig.~\ref{fig:dev} & Released CLIP, S1 (dev splits, FSh probe) & 3 & 8 & Dev / E1--E2; method selection \\
+Table~\ref{tab:main}, Figs.~\ref{fig:tradeoff}--\ref{fig:unseen} & Clean CLIP, S1 (sealed test + panel) & 1 (seed 0) & 8 (test), all (panel) & C1 + J1 + J3; main comparison \\
+Table~\ref{tab:hyp}, Fig.~\ref{fig:replication} & Clean CLIP (S1--S3) \& released PE (S1) & 1 (seed 0) & all (panel) & C1, J1, J2; 17 planned + M3 (descriptive) \\
+Table~\ref{tab:retention} & Clean CLIP, S1 (panel by family) & 5 & all (panel) & J4-D; descriptive (1-pt margin post hoc) \\
+Table~\ref{tab:permanip} & Clean CLIP, S1 (per manipulation + FSh) & 1 (seed 0) & 32 (test), 8 (FSh) & J2-P; descriptive \\
+Table~\ref{tab:labelindep} & Clean CLIP, S1 (test crops: mask vs.\ largest) & 1 (seed 0) & 8 & J4-C; descriptive (test-only crop swap) \\
+Table~\ref{tab:gpl} & Clean CLIP (S1--S3) \& released PE (S1) & 1 (seed 0) & 8 (test), all (panel) & J3-G; 4 planned GPL contrasts \\
+Table~\ref{tab:seeds}, Fig.~\ref{fig:seeds} & Clean CLIP, S1 (main methods) & 5 & 8 (test), all (panel) & J3-S; 5 planned seed tests (Holm) \\
+Table~\ref{tab:matched} & Clean CLIP, S1 (dev-matched gain) & 5 & 8 (test), all (panel) & J4-A; 2 planned (LwF, FT) + GA descriptive \\
+Table~\ref{tab:long}, Fig.~\ref{fig:long} & Clean CLIP, 9 sessions on 3 datasets & 1 (seed 0) & 8 (test/stage WDF) & J3-L; 3 planned final-$U$ contrasts \\
+Fig.~\ref{fig:lambda} & Clean CLIP, S1 ($\lambda_g,\lambda_l$ sweep) & 1 (seed 0) & 8 (test), all (panel) & J1-L; descriptive sensitivity \\
+Figs.~\ref{fig:driftmaps}--\ref{fig:margin} & Clean CLIP, S1 (patch drift, t-SNE, margin) & 1 (seed 0) & all (panel/probe) & J1-F, J2-Q (descriptive); Fig.~\ref{fig:margin} post hoc \\
+Fig.~\ref{fig:robust} & Clean CLIP, S1 (13 image degradations) & 1 (seed 0) & 8 (WDF), all (DFF) & J2-RB; 3 planned $U_{\mathrm{deg}}$ contrasts \\
+Tables~\ref{tab:calib}--\ref{tab:oppoint} & Clean CLIP, S1 (ECE, 5\% dev \& per-set FPR) & 1 (dev), 5 (per-set) & 32 (test), all (panel) & J2-R, J4-B (descriptive); per-set post hoc \\
+Tables~\ref{tab:df40_r1}--\ref{tab:wise_r1}, Fig.~\ref{fig:r1_sadtalker} & Clean CLIP, SadTalker and S1 & 5 & 8 (test), all (panel) & R1-P1/P3; screening, updates, and interpolation \\
+Table~\ref{tab:r1_p2}, Fig.~\ref{fig:r1_frontier} & Clean CLIP, S1 (dev-selected EWC, GPL, GA3) & 5 & 8 (test), all (panel) & R1-P2/P3; 2 planned $U$ contrasts + frontier \\
+Table~\ref{tab:r1_p4} & Clean CLIP, S1 (mechanism controls) & 5 & 8 (test), all (panel) & R1-P4; 3 planned $U$ contrasts \\
+Table~\ref{tab:r1_p5} & Clean CLIP, S1 (sampling and crop controls) & 5 & 8 (test), all (panel) & R1-P5; 4 planned $U$ contrasts \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
 
-\textit{Implementation.} Trainable parameters start from the GenD checkpoint (the GPL watermark from zero, its convolutions from the PyTorch default initialization). Inputs are face crops resized and center-cropped to $224\times224$ and normalized with the CLIP mean and standard deviation. Every method uses ten epochs per task over all 32 frames of the 50 few-shot videos, shuffled each epoch without class stratification, Adam ($\beta=(0.9,0.999)$, no weight decay) with learning rate $10^{-4}$ and cosine decay to zero without warm-up, batch size 16, bfloat16 precision and GenD's default training augmentations; there is no early stopping, and the model after the last epoch is kept. Settings were fixed before the experiments from the GenD defaults, with $\lambda=1$ for every regularizer; no method was tuned individually, except the learning rate of the GPL watermark generator (Section~\ref{sec:setup}) and the development-selected settings of Section~\ref{sec:matched}. Unless stated otherwise, test splits are scored with eight evenly spaced frames per video; the calibration, per-manipulation and operating-point analyses use all 32 frames. Video scores are the mean frame probability. All experiments run on a single NVIDIA RTX 5060 Ti (16~GB) with Python 3.12, PyTorch 2.8.0 (CUDA 12.8) and Transformers 4.56.2; seeds fix the few-shot samples and all training randomness.
+A hypothesis is confirmed if the difference in $U$ is positive and its paired 95\% bootstrap interval excludes zero for the single-run directional bootstrap comparisons. The original C1 and J1 decisions used 2{,}000 resamples. For the paired intervals, WildDeepfake is resampled by source video within each class, and DeepFakeFace by image, with the genuine images resampled once and shared by the three generator comparisons, as they are in the score itself. The study recorded directional contrasts for confirmation (3), mechanism controls (2), replication (12), robustness (3), comparison with GPL (4), five seeds (5), the nine-update stream (3) and matched plasticity (2). J2 grouped the 17 confirmation, mechanism and order/backbone contrasts with the descriptive GA+LwF versus symmetric KD+LwF ablation (M3) and controlled the family-wise error rate for all 18 with the Holm procedure~\cite{holm1979}, using one-sided bootstrap $p$-values from 10{,}000 resamples, and the seed and matched-plasticity families are Holm-corrected within themselves. Differences in AA on the test splits are given with paired bootstrap intervals that resample identity clusters within each class and dataset. A difference that is not significant does not show equivalence; where we state that a score is retained, we give the interval of the difference to the never-updated detector and, as an exploratory post hoc analysis, compare it with a margin of one AUROC point (Section~\ref{sec:retention}). Single-run bootstrap intervals describe test-sample variability conditional on that run. The family breakdown additionally resamples five update seeds. For the main comparison on stream S1 we therefore also train with five seeds, which change the few-shot samples and all training randomness while keeping the initial GenD model fixed, and test differences in $U$ with one-sided paired $t$-tests across seeds, Holm-corrected over the five registered comparisons. The other settings use one seed and rely on replication across task orders, backbones, regularization strengths and data regimes.
+
+\textit{Implementation.} Trainable parameters start from the GenD checkpoint (the GPL watermark from zero, its convolutions from the PyTorch default initialization). Inputs are face crops resized and center-cropped to $224\times224$ and normalized with the CLIP mean and standard deviation. Every method uses ten epochs per task over all 32 frames of the 50 few-shot videos, shuffled each epoch without class stratification, Adam ($\beta=(0.9,0.999)$, no weight decay) with learning rate $10^{-4}$ and cosine decay to zero without warm-up, batch size 16, bfloat16 precision and GenD's default training augmentations; there is no early stopping, and the model after the last epoch is kept. Settings were fixed before the experiments from the GenD defaults, with $\lambda_g=\lambda_l=1$ and $\lambda_{\mathrm{EWC}}=1$ for the default feature, logit and EWC penalties. The exceptions to the fixed defaults were the learning rate of the GPL watermark generator (Section~\ref{sec:setup}) and the development-selected settings of Section~\ref{sec:matched}. Unless stated otherwise, test splits are scored with eight evenly spaced frames per video; the calibration, per-manipulation and operating-point analyses use all 32 frames. Video scores are the mean frame probability. The original experiments used an NVIDIA RTX 5060 Ti (16~GB) with Python 3.12, PyTorch 2.8.0 (CUDA 12.8) and Transformers 4.56.2. The revision runs used Google Colab NVIDIA GPUs with bfloat16 on L4 and float16 on T4. Seeds fix the few-shot samples and training randomness.
 
 \section{Results}
 \label{sec:results}
 
 \subsection{Reproduction and the cost of updates}
-Table~\ref{tab:repro} compares reported and reproduced GenD scores. With the released weights, our pipeline reproduces the reported Celeb-DF and DFD results. The retrained model with clean checkpoint selection is equally strong in domain, but it is 3.1 points lower on Celeb-DF (2.6 points below the reported value) and 4.3 points lower on DFDC-P than the released weights. Part of the published cross-dataset performance therefore appears to depend on checkpoint selection. The accuracy reported by the official evaluation code uses the equal-error threshold computed on the test labels, so we report accuracy at a fixed threshold throughout.
+Table~\ref{tab:repro} separates the upstream five-seed means from our measurements of the released weights and one local retrain. The reported Celeb-DF value falls inside the released-checkpoint interval. On DFD our point estimate is 1.19 points higher and the reported value falls below that interval. GenD's published configuration uses a validation pool containing Celeb-DF v3, DeepSpeak and FFIW, and monitors video-level validation mAP~\cite{gendcode}. This is target-family exposure for a Celeb-DF v2 evaluation. Our FF++-validation-selected retrain scores 3.07 points below the released checkpoint on Celeb-DF and 4.34 below it on DFDC-Preview. A single retrain cannot isolate the contribution of the selection pool from training variability. The upstream binary evaluation computes its accuracy threshold from the equal-error point using evaluation labels~\cite{gendcode}. We identify the threshold source for each decision metric.
 
 \begin{table}[t]
-\caption{Video AUROC (\%) of GenD. Released weights are evaluated with our pipeline; the retrained model selects its checkpoint on \ffpp{} validation only. Dashes denote values that were not reported or not evaluated.}
+\caption{Video AUROC (\%). Upstream GenD-CLIP values are five-seed means. FF++ is its mean over four manipulation methods. Brackets give 95\% bootstrap intervals for the released weights. Dashes mark unreported comparisons for this protocol. The DFDC-Preview row uses a different benchmark from upstream DFDC.}
 \label{tab:repro}
 \centering
 \footnotesize
@@ -284,7 +353,7 @@ Table~\ref{tab:repro} compares reported and reproduced GenD scores. With the rel
 \toprule
 Test set & Paper~\cite{yermakov2026gend} & Released weights & Clean retrain \\
 \midrule
-\ffpp{} test & \textendash & \textendash & 98.21 \\
+\ffpp{} test & 98.0 & \textendash & 98.21 \\
 Celeb-DF v2 & 94.6 & 95.11 [92.95, 96.81] & 92.04 \\
 DFD & 96.4 & 97.59 [96.80, 98.30] & \textendash \\
 DFDC-P & \textendash & 90.00 & 85.66 \\
@@ -300,6 +369,7 @@ DFDC-P & \textendash & 90.00 & 85.66 \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.6pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 Method & FSh & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
@@ -307,7 +377,7 @@ Method & FSh & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
 No update & 84.85 & 97.20 & \textendash & \textendash & 95.0 \\
 Seq.\ FT & 77.06 [76.44, 77.39] & 97.78 & 0.79 & 2.10 & 79.9 \\
 EWC~\cite{kirkpatrick2017ewc} & 76.67 [75.52, 77.34] & 97.73 & 0.84 & 2.10 & 79.7 \\
-SDC replay & 76.94 [75.66, 78.65] & 97.70 & 0.86 & 2.05 & 78.9 \\
+SDC replay~\cite{yu2020sdc} & 76.94 [75.66, 78.65] & 97.70 & 0.86 & 2.05 & 78.9 \\
 Symmetric KD & 78.66 [77.57, 79.48] & 98.18 & 0.31 & 1.51 & 85.1 \\
 LN merging & 80.38 [79.94, 81.01] & 97.57 & 0.30 & 0.85 & 88.1 \\
 LwF~\cite{li2018lwf} & 80.49 [80.23, 80.69] & 97.95 & 0.30 & 1.39 & 86.3 \\
@@ -317,6 +387,7 @@ GA + mem.\ + LwF & 82.84 [81.99, 83.38] & 98.26 & $-$0.01 & 1.05 & 91.1 \\
 GA+LwF & \textbf{82.85} [82.05, 83.52] & 98.26 & 0.01 & 1.05 & \textbf{91.5} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{figure}[t]
@@ -329,68 +400,72 @@ GA+LwF & \textbf{82.85} [82.05, 83.52] & 98.26 & 0.01 & 1.05 & \textbf{91.5} \\
 \textit{Development comparison.} Table~\ref{tab:dev} and Fig.~\ref{fig:dev} report the development results over three seeds. Restricting feature distillation to genuine faces improves the FaceShifter probe over symmetric distillation in all six paired comparisons, by 2.0 points on average, with higher AA and lower forgetting. A prototype memory added to GA changed nothing and was removed. GA and LwF were complementary in development (82.85, about two points above either component), at a cost in plasticity (gain 1.05 against 2.10 for sequential fine-tuning).
 
 \begin{table*}[t]
-\caption{Stream S1 from the clean retrained GenD (seed 0). Unseen panel AUROC (all frames) and sealed test-split video AUROC (8 frames per video) after all updates. $U$: unseen-panel score; AF: average forgetting (negative values indicate backward transfer); ACC$_{\mathrm{FF}}$: base-task accuracy at threshold 0.5. Replay stores raw videos and joint training learns all tasks at once; both are references, not exemplar-free continual methods. $^\dagger$Our re-implementation on GenD; it stores base-task feature cluster centers.}
+\caption{Stream S1 from the clean retrained GenD (seed 0). Unseen panel AUROC (all frames) and sealed test-split video AUROC (8 frames per video) after all updates. $U$: unseen-panel score; DFF is the average of Inpaint., Swap and T2I. AF: average forgetting (negative values indicate backward transfer); ACC$_{\mathrm{FF}}$: base-task accuracy at threshold 0.5. Replay stores raw videos and joint training learns all tasks at once; both are references, not exemplar-free continual methods. $^\dagger$Our re-implementation on GenD; it stores base-task feature cluster centers.}
 \label{tab:main}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lc|cccc|cccc|cccc@{}}
+\setlength{\tabcolsep}{2.35pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lc|cccccc|cccc|cccc@{}}
 \toprule
-& & \multicolumn{4}{c|}{Unseen panel} & \multicolumn{4}{c|}{Trained datasets (test)} & & & & \\
-Method & Stores data & $U$ & WDF & DFF & DFF-T2I & \ffpp{} & DFDC-P & DFD & CDF & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
+& & \multicolumn{6}{c|}{Unseen panel} & \multicolumn{4}{c|}{Trained datasets (test)} & & & & \\
+Method & Memory & $U$ & WDF & DFF & Inpaint. & Swap & T2I & \ffpp{} & DFDC-P & DFD & CDF & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
 \midrule
-No update & no & 87.97 & 90.91 & 85.03 & 78.02 & 98.06 & 85.71 & 97.38 & 91.92 & 93.27 & \textendash & \textendash & 94.1 \\
-Head-only FT & no & 88.11 & 91.27 & 84.94 & 77.97 & 98.05 & 85.34 & 97.70 & 92.19 & 93.32 & 0.05 & 0.02 & 94.3 \\
-Seq.\ FT & no & 86.17 & 91.80 & 80.55 & 65.16 & 96.69 & 90.83 & 96.64 & 94.88 & 94.76 & $-$1.24 & 0.83 & 84.7 \\
-EWC~\cite{kirkpatrick2017ewc} & no & 86.28 & 91.63 & 80.94 & 65.90 & 96.62 & 90.79 & 96.83 & 94.86 & 94.77 & $-$1.30 & 0.95 & 84.2 \\
-Fake-only KD & no & 86.47 & 91.95 & 80.99 & 67.10 & 97.65 & 88.78 & 96.29 & 94.55 & 94.32 & $-$0.64 & 0.58 & 88.5 \\
-LwF~\cite{li2018lwf} & no & 86.88 & 91.86 & 81.91 & 68.99 & 97.98 & 89.56 & 97.18 & 94.47 & 94.80 & $-$0.98 & 0.92 & 90.4 \\
-Random-subset KD & no & 86.94 & 92.20 & 81.69 & 68.19 & 97.82 & 88.90 & 97.06 & 95.22 & 94.75 & $-$0.94 & 0.68 & 90.0 \\
-Symmetric KD & no & 86.95 & 92.16 & 81.75 & 68.36 & 97.83 & 88.99 & 97.09 & 95.24 & 94.79 & $-$0.96 & 0.69 & 89.8 \\
-LN merging & no & 87.53 & 91.59 & 83.47 & 73.17 & 97.89 & 87.18 & 97.47 & 93.26 & 93.95 & $-$0.41 & 0.37 & 90.7 \\
-Symmetric KD + LwF & no & 87.54 & 91.83 & 83.25 & 72.52 & 98.26 & 87.89 & 97.69 & 94.41 & 94.56 & $-$0.69 & 0.67 & 92.3 \\
-GPL~\cite{zhang2025gpl}$^\dagger$ & centers & 85.74 & 90.89 & 80.59 & 71.50 & 95.99 & 92.28 & 95.26 & 95.59 & 94.78 & 0.69 & 2.51 & 87.0 \\
-GA & no & 87.45 & 92.42 & 82.48 & 69.77 & 98.09 & 89.40 & 97.99 & 95.44 & \textbf{95.23} & $-$1.34 & 0.75 & 91.5 \\
-GA+LwF & no & \textbf{87.88} & 91.91 & \textbf{83.86} & \textbf{73.77} & \textbf{98.32} & 88.23 & \textbf{98.15} & 94.41 & 94.78 & $-$0.85 & 0.74 & \textbf{93.7} \\
+No update & no & 87.97 & 90.91 & 85.03 & 88.88 & 88.19 & 78.02 & 98.06 & 85.71 & 97.38 & 91.92 & 93.27 & \textendash & \textendash & 94.1 \\
+Head-only FT & no & 88.11 & 91.27 & 84.94 & 88.95 & 87.91 & 77.97 & 98.05 & 85.34 & 97.70 & 92.19 & 93.32 & 0.05 & 0.02 & 94.3 \\
+Seq.\ FT & no & 86.17 & 91.80 & 80.55 & 87.07 & 89.41 & 65.16 & 96.69 & 90.83 & 96.64 & 94.88 & 94.76 & $-$1.24 & 0.83 & 84.7 \\
+EWC~\cite{kirkpatrick2017ewc} & no & 86.28 & 91.63 & 80.94 & 87.46 & 89.45 & 65.90 & 96.62 & 90.79 & 96.83 & 94.86 & 94.77 & $-$1.30 & 0.95 & 84.2 \\
+Fake-only KD & no & 86.47 & 91.95 & 80.99 & 86.92 & 88.95 & 67.10 & 97.65 & 88.78 & 96.29 & 94.55 & 94.32 & $-$0.64 & 0.58 & 88.5 \\
+LwF~\cite{li2018lwf} & no & 86.88 & 91.86 & 81.91 & 87.51 & 89.22 & 68.99 & 97.98 & 89.56 & 97.18 & 94.47 & 94.80 & $-$0.98 & 0.92 & 90.4 \\
+Random-subset KD & no & 86.94 & 92.20 & 81.69 & 87.68 & 89.19 & 68.19 & 97.82 & 88.90 & 97.06 & 95.22 & 94.75 & $-$0.94 & 0.68 & 90.0 \\
+Symmetric KD & no & 86.95 & 92.16 & 81.75 & 87.69 & 89.19 & 68.36 & 97.83 & 88.99 & 97.09 & 95.24 & 94.79 & $-$0.96 & 0.69 & 89.8 \\
+LN merging & no & 87.53 & 91.59 & 83.47 & 88.45 & 88.81 & 73.17 & 97.89 & 87.18 & 97.47 & 93.26 & 93.95 & $-$0.41 & 0.37 & 90.7 \\
+Symmetric KD + LwF & no & 87.54 & 91.83 & 83.25 & 88.34 & 88.89 & 72.52 & 98.26 & 87.89 & 97.69 & 94.41 & 94.56 & $-$0.69 & 0.67 & 92.3 \\
+GPL~\cite{zhang2025gpl}$^\dagger$ & centers & 85.74 & 90.89 & 80.59 & 84.08 & 86.20 & 71.50 & 95.99 & 92.28 & 95.26 & 95.59 & 94.78 & 0.69 & 2.51 & 87.0 \\
+GA & no & 87.45 & 92.42 & 82.48 & 88.30 & 89.36 & 69.77 & 98.09 & 89.40 & 97.99 & 95.44 & \textbf{95.23} & $-$1.34 & 0.75 & 91.5 \\
+GA+LwF & no & \textbf{87.88} & 91.91 & \textbf{83.86} & 88.82 & 88.98 & \textbf{73.77} & \textbf{98.32} & 88.23 & \textbf{98.15} & 94.41 & 94.78 & $-$0.85 & 0.74 & \textbf{93.7} \\
 \midrule
-Replay (5+5 videos/task) & yes & 86.34 & 91.81 & 80.86 & 66.96 & 96.80 & 90.18 & 96.97 & 95.18 & 94.78 & $-$1.30 & 1.01 & 87.7 \\
-Joint training & yes & 87.48 & 92.33 & 82.64 & 70.40 & 97.21 & 87.61 & 98.05 & 94.87 & 94.43 & \textendash & \textendash & 89.8 \\
+Replay (5+5 videos/task) & yes & 86.34 & 91.81 & 80.86 & 86.93 & 88.69 & 66.96 & 96.80 & 90.18 & 96.97 & 95.18 & 94.78 & $-$1.30 & 1.01 & 87.7 \\
+Joint training & yes & 87.48 & 92.33 & 82.64 & 88.53 & 89.00 & 70.40 & 97.21 & 87.61 & 98.05 & 94.87 & 94.43 & \textendash & \textendash & 89.8 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table*}
 
 \begin{table}[t]
-\caption{Pre-registered hypotheses on the unseen-panel score $U$. A hypothesis is confirmed if $\Delta U>0$ and its paired bootstrap 95\% interval excludes zero. $p_{\mathrm{H}}$: Holm-adjusted one-sided $p$-value over all 18 tests (10{,}000 resamples; the smallest attainable value is 0.0018). C1: confirmation stage; M: mechanism controls; R: replication.}
+\caption{Seed-0 $U$ contrasts. M3 was a descriptive J1 ablation later included in the Holm family. Entries use one set of 10{,}000 paired bootstrap draws per contrast for its interval and one-sided tail probability. Holm adjustment spans all 18 tests. Raw tail resolution is $1/10{,}001$. Original stage decisions used 2{,}000 draws. C denotes confirmation, M mechanism and R replication.}
 \label{tab:hyp}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.4pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}llccc@{}}
 \toprule
 Hypothesis & Setting & $\Delta U$ & 95\% CI & $p_{\mathrm{H}}$ \\
 \midrule
-C1 GA+LwF $>$ LwF & S1 & +1.00 & [+0.70, +1.28] & 0.002 \\
-C1 GA+LwF $>$ Seq.\ FT & S1 & +1.71 & [+1.01, +2.42] & 0.002 \\
-C1 GA $>$ Sym.\ KD & S1 & +0.49 & [+0.31, +0.69] & 0.014 \\
+C-H1 GA+LwF $>$ LwF & S1 & +1.00 & [+0.71, +1.30] & 0.0018 \\
+C-H2 GA+LwF $>$ Seq.\ FT & S1 & +1.71 & [+0.97, +2.42] & 0.0018 \\
+C-H3 GA $>$ Sym.\ KD & S1 & +0.49 & [+0.31, +0.69] & 0.0018 \\
 \midrule
-M1 GA $>$ random-subset KD & S1 & +0.51 & [+0.33, +0.70] & 0.002 \\
-M2 GA $>$ fake-only KD & S1 & +0.98 & [+0.66, +1.35] & 0.002 \\
-M3 GA+LwF $>$ Sym.\ KD+LwF & S1 & +0.34 & [+0.23, +0.47] & 0.002 \\
+M1 GA $>$ random-subset KD & S1 & +0.51 & [+0.32, +0.69] & 0.0018 \\
+M2 GA $>$ fake-only KD & S1 & +0.98 & [+0.65, +1.33] & 0.0018 \\
+M3 GA+LwF $>$ Sym.\ KD+LwF & S1 & +0.34 & [+0.23, +0.46] & 0.0018 \\
 \midrule
-R1 GA+LwF $>$ LwF & S2 & +0.80 & [+0.47, +1.15] & 0.002 \\
- & S3 & +1.14 & [+0.84, +1.49] & 0.002 \\
- & PE & +2.39 & [+1.57, +3.32] & 0.002 \\
-R2 GA+LwF $>$ Seq.\ FT & S2 & +0.69 & [+0.06, +1.35] & 0.014 \\
- & S3 & +1.82 & [+1.13, +2.48] & 0.002 \\
- & PE & +2.13 & [+1.07, +3.20] & 0.002 \\
-R3 GA $>$ Sym.\ KD & S2 & +0.37 & [+0.18, +0.56] & 0.002 \\
- & S3 & +0.54 & [+0.33, +0.76] & 0.002 \\
- & PE & +0.78 & [+0.44, +1.12] & 0.002 \\
-R4 GA+LwF $>$ Sym.\ KD+LwF & S2 & +0.34 & [+0.23, +0.47] & 0.002 \\
- & S3 & +0.44 & [+0.31, +0.59] & 0.002 \\
- & PE & +0.58 & [+0.30, +0.87] & 0.002 \\
+R1 GA+LwF $>$ LwF & S2 & +0.80 & [+0.48, +1.13] & 0.0018 \\
+ & S3 & +1.14 & [+0.84, +1.47] & 0.0018 \\
+ & PE & +2.39 & [+1.55, +3.27] & 0.0018 \\
+R2 GA+LwF $>$ Seq.\ FT & S2 & +0.69 & [+0.07, +1.32] & 0.0135 \\
+ & S3 & +1.82 & [+1.17, +2.46] & 0.0018 \\
+ & PE & +2.13 & [+1.09, +3.19] & 0.0018 \\
+R3 GA $>$ Sym.\ KD & S2 & +0.37 & [+0.18, +0.55] & 0.0018 \\
+ & S3 & +0.54 & [+0.33, +0.77] & 0.0018 \\
+ & PE & +0.78 & [+0.44, +1.12] & 0.0018 \\
+R4 GA+LwF $>$ Sym.\ KD+LwF & S2 & +0.34 & [+0.22, +0.46] & 0.0018 \\
+ & S3 & +0.44 & [+0.31, +0.58] & 0.0018 \\
+ & PE & +0.58 & [+0.28, +0.88] & 0.0018 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Main comparison on sealed data}
@@ -412,9 +487,9 @@ The updates remain useful. Relative to the never-updated model, GA+LwF raises DF
 \label{fig:unseen}
 \end{figure}
 
-Fig.~\ref{fig:unseen} shows where generalization is lost. On real-world WildDeepfake videos every update slightly improves detection, from 90.91 to between 91.27 and 92.42, presumably because the stream adds diverse face-swap examples. The loss is concentrated on DeepFakeFace, and above all on fully synthetic text-to-image faces, where sequential fine-tuning falls from 78.02 to 65.16 and GA+LwF retains 73.77. Updates on face-swap data thus erode sensitivity to generation families that are absent from the stream, and anchoring the genuine representation limits this erosion most.
+Fig.~\ref{fig:unseen} breaks down the seed-0 differences. WildDeepfake AUROC changes from 90.91 to 91.91 with GA+LwF and 90.89 with GPL. The largest loss occurs on text-to-image faces, where sequential fine-tuning falls from 78.02 to 65.16 and GA+LwF reaches 73.77.
 
-\textit{Retention by forgery family.}\label{sec:retention} The unseen score averages forgery families that behave differently, and a difference that is not significant does not by itself show that performance is retained. Table~\ref{tab:retention} therefore reports the change relative to the never-updated detector for each family over the five training seeds, with 95\% intervals from a two-level bootstrap over seeds and test units. For GA+LwF the aggregate change is $-0.19$ points, with a 95\% interval of $[-0.62,+0.30]$; seed 0 alone gives $-0.09$ ($[-0.53,+0.43]$). The interval excludes losses larger than 0.62 points but does not exclude a small loss. In an exploratory analysis with a margin of one AUROC point, which we chose after the point estimates were known and which therefore does not constitute prospective confirmation, the lower bound lies above $-1$. Among the alternatives in Table~\ref{tab:retention}, the intervals of LwF, GPL and sequential fine-tuning lie entirely below zero; the development-selected GA-only setting of Section~\ref{sec:matched} was not part of this analysis. The aggregate hides opposite movements. WildDeepfake improves under GA+LwF ($+1.09$), as does the InsightFace face swap ($+0.56$), whereas text-to-image faces lose 4.66 points ($[-5.68,-3.70]$). Text-to-image faces are the worst family for every method, so retention is incomplete for fully synthetic faces, although GA+LwF loses less there than GPL ($-6.82$), LwF ($-8.92$) and sequential fine-tuning ($-14.83$).
+\textit{Retention by forgery family and panel weighting.}\label{sec:retention} Table~\ref{tab:retention} reports changes from the never-updated detector across five S1 training seeds. For GA+LwF, the registered dataset-balanced change is $-0.19$ AUROC points (95\% interval $[-0.62,+0.30]$). The interval permits both a loss and a gain, so it does not establish equivalence; the one-point non-inferiority margin was chosen post hoc after the estimates were known. WildDeepfake and the InsightFace swap improve by 1.09 and 0.56 points, while inpainting and text-to-image decline by 0.30 and 4.66 points. Because these families move in opposite directions and the three DeepFakeFace comparisons share genuine images, we evaluated alternative weightings across all seven five-seed methods using paired $t$-tests (Supplementary Section~S2, Tables~S2--S4). Giving each of the four evaluation groups equal weight ($0.25\,\mathrm{WDF}+0.75\,\mathrm{DFF}$) widens GA+LwF's loss relative to the base detector to $-0.83$ (against $-2.27$ for LwF, $-3.41$ for GPL and $-4.51$ for sequential fine-tuning), while widening its advantage over every baseline (all five registered contrasts S-H1--S-H5 hold in 5/5 seeds, Holm $p_{\mathrm{H}}\le0.0009$). Averaging only the three DeepFakeFace generators gives $-1.47$ for GA+LwF (against $-3.37$, $-4.17$ and $-6.26$), and all five contrasts again hold ($p_{\mathrm{H}}\le0.0019$). Conversely, scoring WildDeepfake alone---which uses no IMDB-WIKI images and is unaffected by any potential Celeb-DF/DeepFakeFace identity overlap---reverses the sign relative to the base detector for every method except GPL ($+1.09$ GA+LwF, $+1.02$ LwF, $+1.54$ GA, $+0.72$ sequential fine-tuning, $-1.13$ GPL): GA+LwF and LwF are no longer separated ($+0.07$, $p_{\mathrm{H}}=0.098$), whereas GA+LwF still exceeds sequential fine-tuning ($+0.37$, $p_{\mathrm{H}}=0.014$), symmetric KD+LwF ($+0.15$, $p_{\mathrm{H}}=0.037$) and GPL ($+2.23$, $p_{\mathrm{H}}=0.010$), and GA still exceeds symmetric KD ($+0.31$, $p_{\mathrm{H}}=0.017$). Thus the absolute retention figure depends strongly on how synthetic and in-the-wild subsets are weighted, while the relative ranking favoring genuine-anchored updates holds under every weighting that includes DeepFakeFace.
 
 \begin{table}[t]
 \caption{Change of unseen-panel AUROC relative to the never-updated detector after all S1 updates, mean over five seeds, with 95\% intervals (one decimal) from a two-level bootstrap over seeds and test units. Inpaint., Swap, T2I: DeepFakeFace generators.}
@@ -422,6 +497,7 @@ Fig.~\ref{fig:unseen} shows where generalization is lost. On real-world WildDeep
 \centering
 \footnotesize
 \setlength{\tabcolsep}{0.9pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Method & $U$ & WDF & Inpaint. & Swap & T2I \\
@@ -436,6 +512,7 @@ Seq.\ FT & $-$2.77 & $+$0.72 & $-$3.91 & $-$0.03 & $-$14.83 \\
  & {\scriptsize[$-$3.8,\,$-$1.6]} & {\scriptsize[$-$0.9,\,2.6]} & {\scriptsize[$-$5.7,\,$-$2.3]} & {\scriptsize[$-$1.1,\,1.0]} & {\scriptsize[$-$16.9,\,$-$12.8]} \\[1pt]
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{table}[t]
@@ -464,7 +541,7 @@ GA+LwF & 99.47 & 98.86 & 99.41 & 95.88 & 88.19 & 87.29 & 83.19 \\
 \end{tabular}
 \end{table}
 
-\textit{Per-manipulation results.} Table~\ref{tab:permanip} breaks the trained datasets down by manipulation method, using 32-frame predictions, and adds the FaceShifter probe, which belongs to \ffpp{} but was never trained. On the base task, forgetting is concentrated on a single method. NeuralTextures, the most subtle \ffpp{} manipulation, falls from 95.98 to 90.79 under sequential fine-tuning and to 90.59 under EWC, while the other three methods stay above 98.4 for every model. GA+LwF keeps NeuralTextures at 95.88, the highest value among the methods that learn. On DFDC-P, the methods that learn most aggressively gain most, up to 93.83 on method B for replay against 87.29 for GA+LwF. This is the plasticity price discussed in Section~\ref{sec:discussion}. FaceShifter, starting from the clean retrained model, shows the same pattern as in development: sequential fine-tuning loses 5.4 points (83.70 to 78.34) and GA+LwF loses only 0.5 (83.19), less than any other method that learns.
+\textit{Per-manipulation results.} Table~\ref{tab:permanip} breaks the trained datasets down by manipulation method, using 32-frame predictions, and adds the FaceShifter probe, which belongs to \ffpp{} but was never trained. On the base task, forgetting is concentrated on a single method. NeuralTextures, the most subtle \ffpp{} manipulation, falls from 95.98 to 90.79 under sequential fine-tuning and to 90.59 under EWC, while Deepfakes, Face2Face and FaceSwap stay above 98.4 for every model. GA+LwF keeps NeuralTextures at 95.88, the highest value among the methods that learn. On DFDC-P, the methods that learn most aggressively gain most, up to 93.83 on method B for replay against 87.29 for GA+LwF. This is the plasticity price discussed in Section~\ref{sec:discussion}. FaceShifter, starting from the clean retrained model, shows the same pattern as in development: sequential fine-tuning loses 5.4 points (83.70 to 78.34) and GA+LwF loses only 0.5 (83.19), less than any other method that learns.
 
 \begin{table}[t]
 \caption{Test AUROC (8 frames per video) of the final S1 models with mask-based crops of manipulated videos (mask) and with largest-face crops for every video (largest). AA: mean over the four trained datasets (DFDC-P and Celeb-DF involve no masks).}
@@ -489,9 +566,9 @@ GA+LwF & 98.32 & 98.15 & 98.15 & 92.50 & 94.78 & 93.32 \\
 \end{tabular}
 \end{table}
 
-\textit{Label-independent face selection.}\label{sec:labelindep} Masks exist only for manipulated videos, so the \ffpp{} and DFD test crops used so far depend on the label. We re-scored every final model with largest-face crops for all videos (Table~\ref{tab:labelindep}). \ffpp{} changes by at most 0.21 points, because its videos rarely contain more than one face. DFD AUROC, however, falls by 4.5 to 6.6 points for every model, including the never-updated detector (97.38 to 90.82): in multi-person DFD scenes the largest face is often a genuine bystander, so part of the manipulated videos is represented by genuine faces. Mask-based numbers therefore overstate the DFD performance attainable without knowing which face is manipulated. The comparison between updating methods changes little. Under the label-independent protocol the methods that learn lie within 0.7 AA points of each other (93.23 to 93.86) and 1.6 to 2.3 points above the never-updated detector, GA+LwF reaches 93.32 against 93.47 for sequential fine-tuning, and the rank correlation of the methods' AA between the two protocols is 0.60 (Kendall's $\tau$). The unseen panel, on which all retention results rest, involves no masks.
+\textit{Label-independent face selection.}\label{sec:labelindep} Masks exist only for manipulated videos, so the \ffpp{} and DFD test crops used so far depend on the label. We re-scored every final model with largest-face crops for all videos (Table~\ref{tab:labelindep}). \ffpp{} changes by at most 0.21 points, because its videos rarely contain more than one face. DFD AUROC, however, falls by 4.5 to 6.6 points for every model, including the never-updated detector (97.38 to 90.82): in multi-person DFD scenes the largest face is often a genuine bystander, so part of the manipulated videos is represented by genuine faces. Mask-based numbers therefore overstate the DFD performance attainable without knowing which face is manipulated. Under this test-only change the methods remain close in AA, although their ordering changes. Under the label-independent protocol the methods that learn lie within 0.7 AA points of each other (93.23 to 93.86) and 1.6 to 2.3 points above the never-updated detector, GA+LwF reaches 93.32 against 93.47 for sequential fine-tuning, and the rank correlation of the methods' AA between the two protocols is 0.60 (Kendall's $\tau$). The unseen panel, on which all retention results rest, involves no masks.
 
-\textit{Mechanism controls.} Distilling only genuine faces constrains fewer samples than distilling all faces, so a weaker constraint, rather than the choice of the genuine class, could explain the advantage. Random-subset KD distills exactly as many samples per batch as GA, but chosen regardless of label. It reaches $U=86.94$, indistinguishable from symmetric KD (86.95), and GA exceeds it by 0.51 points (M1). Fake-only KD, the mirror image of GA, is the worst distillation variant ($U=86.47$, M2: GA better by 0.98 points); its AA is also lower (94.32). Within the combined method, replacing genuine-only feature distillation by symmetric feature distillation lowers $U$ by 0.34 points (M3). The effect is therefore tied to the genuine class and not to the number of distilled samples.
+\textit{Mechanism controls (S1, seed 0).} Distilling only genuine faces constrains fewer samples than distilling all faces, so a weaker constraint, rather than the choice of the genuine class, could explain the advantage. Random-subset KD distills exactly as many samples per batch as GA, but chosen regardless of label. It reaches $U=86.94$, close to symmetric KD (86.95), and GA exceeds it by 0.51 points (M1). Fake-only KD, the mirror image of GA, is the worst distillation variant ($U=86.47$, M2: GA better by 0.98 points); its AA is also lower (94.32). Within the combined method, replacing genuine-only feature distillation by symmetric feature distillation lowers $U$ by 0.34 points (M3). At seed 0, aligning genuine faces gave higher $U$ than aligning the same number of randomly selected faces. We repeated these comparisons across five update seeds in Section~\ref{sec:r1_p4}.
 
 \begin{figure*}[t]
 \centering
@@ -501,9 +578,9 @@ GA+LwF & 98.32 & 98.15 & 98.15 & 92.50 & 94.78 & 93.32 \\
 \end{figure*}
 
 \subsection{Generality of the result}
-\textit{Task orders and backbones.} Fig.~\ref{fig:replication} repeats the comparison for orders S2 and S3 and for the Perception Encoder (PE) variant of GenD, which tunes 106{,}498 normalization and head parameters of a different foundation encoder. For PE we start from the authors' released checkpoint, since no clean retrain was available; its selection pool did not include WildDeepfake or DeepFakeFace. In all three settings the ranking is the same: GA+LwF attains the highest $U$, followed by GA, and all twelve replication tests hold (Table~\ref{tab:hyp}). The weakest result is GA+LwF against sequential fine-tuning in order S2, whose interval barely excludes zero (+0.69, [+0.06, +1.35]). In that order sequential fine-tuning itself loses only 0.68 points, because the last update is DFD rather than CDF. The backbone replication is the strongest. With PE, plain updating also damages the trained datasets, whose AA falls from 94.43 to 91.98 for sequential fine-tuning and to 92.78 for LwF. GA+LwF keeps AA at 94.56 and raises the unseen score above that of the never-updated detector (81.24 against 80.12).
+\textit{Task orders and backbones.} At seed 0, Fig.~\ref{fig:replication} repeats the comparison for orders S2 and S3 and for the Perception Encoder (PE)~\cite{bolya2025pe} variant of GenD, which tunes 106{,}498 normalization and head parameters of a different foundation encoder. For PE we start from the authors' released checkpoint, since no clean retrain was available; its selection pool did not include WildDeepfake or DeepFakeFace. Among the methods in Fig.~\ref{fig:replication}, GA+LwF attains the highest $U$ in all three settings, followed by GA at $\lambda_g=1$. All twelve original replication tests hold (Table~\ref{tab:hyp}). The weakest result is GA+LwF against sequential fine-tuning in order S2, whose interval barely excludes zero (+0.69, [+0.07, +1.32]). In that order sequential fine-tuning itself loses only 0.68 points, because the last update is DFD rather than CDF. The backbone replication is the strongest. With PE, plain updating also damages the trained datasets, whose AA falls from 94.43 to 91.98 for sequential fine-tuning and to 92.78 for LwF. GA+LwF keeps AA at 94.56 and raises the unseen score above that of the never-updated detector (81.24 against 80.12).
 
-\textit{Comparison with GPL.}\label{sec:gpl} GPL~\cite{zhang2025gpl} is the specialized continual method closest to our goal. Table~\ref{tab:gpl} compares it with GA+LwF in the four settings of the previous subsection, using our re-implementation on the same detector, splits, few-shot budget and evaluation. GA+LwF retains more generalization in every setting, and all four registered hypotheses hold: by 2.14 points on S1 ($[+1.14,+3.14]$), 1.40 on S2 ($[+0.35,+2.43]$), 2.23 on S3 ($[+1.06,+3.30]$) and 5.30 with the PE backbone ($[+2.71,+7.98]$). The two methods trade plasticity in opposite directions. GPL learns the new datasets more completely (mean gain 2.51 against 0.74 on S1) and reaches the highest DFDC-P score of all exemplar-free methods (92.28), but it forgets the base task (AF 0.69, \ffpp{} AUROC 95.99 against 98.32) and loses fixed-threshold accuracy on it (87.0\% against 93.7\%). On S1 the two methods reach the same AA (94.78). Because GPL changes the input of the frozen detector, its watermark alters the representation of every image, including genuine faces and unseen manipulations, whereas GA constrains exactly the representation of genuine faces. The contrast is largest with the PE backbone, where GPL loses 6.5 AA points and its fixed-threshold \ffpp{} accuracy drops to 67.5\%. The one measure on which GPL is better is text-to-image faces with PE (67.16 against 61.75). GPL also costs about three times as much training time (43 against 15 minutes per stream), since every step needs two gradients through the full encoder.
+\textit{Comparison with GPL.}\label{sec:gpl} GPL~\cite{zhang2025gpl} is the specialized continual method closest to our goal. Table~\ref{tab:gpl} compares it with GA+LwF in the four settings of the previous subsection, using our re-implementation on the same detector, splits, few-shot budget and evaluation. At the selected GPL learning rate, GA+LwF attains higher $U$ in each of these seed-0 comparisons, and all four registered hypotheses hold: by 2.14 points on S1 ($[+1.14,+3.14]$), 1.40 on S2 ($[+0.35,+2.43]$), 2.23 on S3 ($[+1.06,+3.30]$) and 5.30 with the PE backbone ($[+2.71,+7.98]$). The two methods trade plasticity in opposite directions. GPL learns the new datasets more completely (mean gain 2.51 against 0.74 on S1) and reaches the highest DFDC-P score of all exemplar-free methods (92.28), but it forgets the base task (AF 0.69, \ffpp{} AUROC 95.99 against 98.32) and loses fixed-threshold accuracy on it (87.0\% against 93.7\%). On S1 the two methods reach the same AA (94.78). Because GPL changes the input of the frozen detector, its watermark alters the representation of every image, including genuine faces and unseen manipulations, whereas GA constrains exactly the representation of genuine faces. The contrast is largest with the PE backbone, where GPL loses 6.5 AA points and its fixed-threshold \ffpp{} accuracy drops to 67.5\%. The one measure on which GPL is better is text-to-image faces with PE (67.16 against 61.75). GPL also costs about three times as much training time (43 against 15 minutes per stream), since every step needs two gradients through the full encoder. GPL was selected for learning on development data. Its test gain differs from that of GA+LwF, and the development-tuned comparison is reported in Section~\ref{sec:r1_tuned}. On fixed synthetic tensors (\texttt{verify\_gpl\_cpu.py} in the repository), the 156{,}659-parameter zero-initialized watermark reproduced its input identically, the hyperbolic contrastive loss favored a nearer same-class center with finite gradients, and the gradient projection removed the opposing component while leaving aligned gradients unchanged. These checks verify implementation components; a numerical reproduction on the original Xception protocol remains open.
 
 \begin{table}[t]
 \caption{GA+LwF against GPL$^\dagger$ (our re-implementation on GenD) after all updates, seed 0; test splits with 8 frames per video. T2I: DeepFakeFace text-to-image AUROC. PE: stream S1 with the Perception Encoder backbone. The differences in $U$ and their intervals are given in the text (registered hypotheses G1 to G4, all confirmed).}
@@ -545,6 +622,7 @@ Setting & Method & $U$ & T2I & AA & AF & Gain & ACC$_{\mathrm{FF}}$ \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Method & $U$ & T2I & AA & Gain & ACC$_{\mathrm{FF}}$ \\
@@ -559,9 +637,12 @@ GA & 87.17{\tiny$\,\pm$0.21} & 68.96{\tiny$\,\pm$0.77} & 95.29{\tiny$\,\pm$0.14}
 GA+LwF & 87.78{\tiny$\,\pm$0.17} & 73.36{\tiny$\,\pm$0.90} & 94.84{\tiny$\,\pm$0.15} & 1.31{\tiny$\,\pm$0.41} & 93.2{\tiny$\,\pm$0.7} \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
-\textit{Matched plasticity.}\label{sec:matched} Equal weights do not impose equally strong constraints on different losses, so a stronger LwF or a gentler fine-tuning might reach the same trade-off as GA+LwF. We therefore selected, on development data, the setting of each competitor whose mean gain was closest to that of GA+LwF (1.03), from grids registered in advance: LwF with $\lambda_l\in\{1,2,4,10\}$, sequential fine-tuning with learning rate $\{10^{-4},3{\cdot}10^{-5},10^{-5}\}$ and GA alone with $\lambda\in\{1,3,10\}$. The rule chose $\lambda_l=2$, a learning rate of $3{\cdot}10^{-5}$ and $\lambda=3$, and each chosen setting was trained with five seeds (Table~\ref{tab:matched}). On the test data the matched settings learn about as much as GA+LwF (gains 1.07 to 1.61 against 1.31). GA+LwF still retains more than the stronger LwF, by 0.52$\pm$0.06 points of $U$ (positive in all five seeds, Holm-adjusted $p=0.0001$), and the stronger LwF also learns less and reaches a lower AA. GA+LwF retains 0.81$\pm$0.32 points more than the gentler fine-tuning (positive in all five seeds, $p=0.0023$), which learns slightly more. Reducing the learning rate closes most of the gap of plain fine-tuning in $U$, from 2.58 to 0.81 points, but not all of it, and it leaves the fixed-threshold accuracy of the base task at 89.2\% against 93.2\%. Alignment alone at $\lambda=3$ does better than the pre-set combination: it retains 0.17$\pm$0.09 points more $U$ (higher in all five seeds, two-sided $p=0.017$, a descriptive comparison), learns more (gain 1.61) and reaches a higher AA (95.15). Its unseen score, 87.95, equals that of the never-updated detector. On S1 with the CLIP backbone, development-selected GA alone therefore matched or exceeded the default GA+LwF configuration. We did not test this configuration on the other task orders, the PE backbone or the nine-update stream, where all results refer to GA+LwF.
+\textit{Matched plasticity.}\label{sec:matched} Equal weights do not impose equally strong constraints on different losses, so a stronger LwF or a gentler fine-tuning might reach the same trade-off as GA+LwF. We therefore selected, on development data, the setting of each competitor whose mean gain was closest to that of GA+LwF (1.03), from grids registered in advance: LwF with $\lambda_l\in\{1,2,4,10\}$, sequential fine-tuning with learning rate $\{10^{-4},3{\cdot}10^{-5},10^{-5}\}$ and GA alone with $\lambda_g\in\{1,3,10\}$. The rule chose $\lambda_l=2$, a learning rate of $3{\cdot}10^{-5}$ and $\lambda_g=3$, and each chosen setting was trained with five seeds (Table~\ref{tab:matched}). On the test data the matched settings learn about as much as GA+LwF (gains 1.07 to 1.61 against 1.31). GA+LwF still retains more than the stronger LwF, by 0.52$\pm$0.06 points of $U$ (positive in all five seeds, Holm-adjusted $p=0.0001$), and the stronger LwF also learns less and reaches a lower AA. GA+LwF retains 0.81$\pm$0.32 points more than the gentler fine-tuning (positive in all five seeds, $p=0.0023$), which learns slightly more. Reducing the learning rate closes most of the gap of plain fine-tuning in $U$, from 2.58 to 0.81 points, but not all of it, and it leaves the fixed-threshold accuracy of the base task at 89.2\% against 93.2\%. Alignment alone at $\lambda_g=3$ does better than the pre-set combination: it retains 0.17$\pm$0.09 points more $U$ (higher in all five seeds, two-sided $p=0.017$, a descriptive comparison), learns more (gain 1.61) and reaches a higher AA (95.15). Its mean unseen score is 87.95, compared with 87.97 before updating. On S1 with the CLIP backbone, development-selected GA alone therefore matched or exceeded the default GA+LwF configuration. The original replications used GA+LwF ($\lambda_g=\lambda_l=1$), which was selected after development (E2) and held fixed from confirmation (C1) onward. The revision also evaluates GA alone at $\lambda_g=3$ on the other task orders, the PE backbone and the nine-update stream (Supplementary Table~S12).
+
+\textit{What LwF contributes.} Mechanistically, $\mathcal{L}_{\mathrm{GA}}$ constrains only genuine features $z_\theta(x)$ and leaves the linear head $(w,c)$ unconstrained (Section~\ref{sec:theory}), whereas $\mathcal{L}_{\mathrm{LwF}}$ regularizes output logits on all samples. At the pre-set weight $\lambda_g=1$, adding LwF lowers unseen-panel ECE from 0.113 to 0.081 (Table~\ref{tab:calib}), reduces unseen pair misranking from 5.4\% to 3.2\% (Fig.~\ref{fig:margin}), improves degradation robustness $U_{\mathrm{deg}}$ from 81.23 to 81.61 (Supplementary Table~S8), and raises $U$ by $+0.61$ points over five S1 seeds, $+1.41$ after nine updates (with text-to-image $+6.75$, Table~\ref{tab:long}), and base-task $\mathrm{ACC}_{\mathrm{FF}}$ by $+5.7$ percentage points on PE, at the cost of lower plasticity and higher trained-task ECE (0.072 vs.\ 0.050). On S1 with CLIP, increasing $\lambda_g$ from 1 to 3 achieves comparable or slightly better $U$ and $\mathrm{ACC}_{\mathrm{FF}}$ without LwF while gaining more (1.61 vs.\ 1.31). At seed 0, GA at $\lambda_g=3$ has a higher unseen-panel score on S2, S3 and PE, and a lower score after nine updates (Supplementary Table~S12). The calibration and degradation comparisons use the original GA setting at $\lambda_g=1$.
 
 \begin{table}[t]
 \caption{Comparison at matched plasticity on stream S1 (five seeds; test splits with 8 frames per video). Matched settings were chosen on development data as those whose development gain is closest to that of GA+LwF; the other rows are the default settings for reference.}
@@ -569,6 +650,7 @@ GA+LwF & 87.78{\tiny$\,\pm$0.17} & 73.36{\tiny$\,\pm$0.90} & 94.84{\tiny$\,\pm$0
 \centering
 \footnotesize
 \setlength{\tabcolsep}{1.7pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 & Dev. & Test & & & & \\
@@ -579,16 +661,17 @@ LwF, $\lambda_l=1$ & 1.29 & 1.54 & 86.80{\tiny$\,\pm$0.15} & 69.10 & 94.79 & 90.
 LwF, $\lambda_l=2$ (matched) & 0.94 & 1.07 & 87.27{\tiny$\,\pm$0.16} & 71.86 & 94.54 & 92.6 \\
 Seq.\ FT, lr $10^{-4}$ & 1.58 & 2.81 & 85.20{\tiny$\,\pm$0.70} & 63.19 & 94.84 & 83.1 \\
 Seq.\ FT, lr $3{\cdot}10^{-5}$ (matched) & 1.09 & 1.48 & 86.97{\tiny$\,\pm$0.38} & 70.84 & 94.25 & 89.2 \\
-GA, $\lambda=1$ & 1.32 & 1.95 & 87.17{\tiny$\,\pm$0.21} & 68.96 & 95.29 & 90.4 \\
-GA, $\lambda=3$ (matched) & 1.09 & 1.61 & 87.95{\tiny$\,\pm$0.18} & 73.48 & 95.15 & 93.2 \\
+GA, $\lambda_g=1$ & 1.32 & 1.95 & 87.17{\tiny$\,\pm$0.21} & 68.96 & 95.29 & 90.4 \\
+GA, $\lambda_g=3$ (matched) & 1.09 & 1.61 & 87.95{\tiny$\,\pm$0.18} & 73.48 & 95.15 & 93.2 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
-\textit{Nine updates.}\label{sec:long} Representation drift can accumulate over many updates, so we extended stream S1 to nine updates by splitting the fitting pools into disjoint few-shot sessions of 25 genuine and 25 manipulated videos: four sessions of DFDC-P, four of DFD and the single session that the Celeb-DF pool allows. Table~\ref{tab:long} reports the final models. The advantage of GA+LwF grows with the length of the stream. It exceeds LwF by 2.13 ($[+1.46,+2.85]$), GPL by 3.48 ($[+2.09,+4.97]$) and sequential fine-tuning by 5.32 ($[+3.98,+6.77]$), between 1.6 and 3.1 times the margins after three updates, and all three registered hypotheses hold. After nine updates sequential fine-tuning has lost 6.22 points of $U$, its text-to-image AUROC has fallen from 78.02 to 56.46, and its fixed-threshold \ffpp{} accuracy is 68.8\%. GA+LwF loses 0.90 points of $U$, keeps 87.5\% accuracy on \ffpp{}, and also attains the highest AA of all methods (95.17), because it forgets the base task least. Symmetric KD+LwF (85.85) falls further behind GA+LwF than after three updates, which is consistent with the cost of constraining manipulated features accumulating over updates. GPL again learns the new data most (gain 2.25) and forgets the base task most among the regularized methods.
+\textit{Nine updates.}\label{sec:long} Representation drift can accumulate over many updates, so we extended stream S1 to nine updates by splitting the fitting pools into disjoint few-shot sessions of 25 genuine and 25 manipulated videos: four sessions of DFDC-P, four of DFD and the single session that the Celeb-DF pool allows. Each session uses different videos from its fitting pool. Actors and manipulation techniques may recur within a dataset. Thus nine updates revisit three datasets after the FF++ base. Table~\ref{tab:long} reports the seed-0 final models. The advantage of GA+LwF grows with the length of the stream. It exceeds LwF by 2.13 ($[+1.46,+2.85]$), GPL by 3.48 ($[+2.09,+4.97]$) and sequential fine-tuning by 5.32 ($[+3.98,+6.77]$), between 1.6 and 3.1 times the margins after three updates, and all three registered hypotheses hold. After nine updates sequential fine-tuning has lost 6.22 points of $U$, its text-to-image AUROC has fallen from 78.02 to 56.46, and its fixed-threshold \ffpp{} accuracy is 68.8\%. GA+LwF loses 0.90 points of $U$, keeps 87.5\% accuracy on \ffpp{}, and also attains the highest AA of all methods (95.17), because it forgets the base task least. Symmetric KD+LwF (85.85) falls further behind GA+LwF than after three updates, which is consistent with the cost of constraining manipulated features accumulating over updates. GPL again learns the new data most (gain 2.25) and forgets the base task most among the regularized methods.
 
 \begin{table}[t]
-\caption{Nine-update stream (\ffpp{}, four DFDC-P sessions, four DFD sessions, Celeb-DF), seed 0, after the last update; test AUROC per dataset with 8 frames per video (FF: \ffpp{}).}
+\caption{Seed 0 after nine updates on three datasets. Four disjoint 25+25-video DFDC-P sessions precede four disjoint DFD sessions and one Celeb-DF session. FF++ is the base. Test AUROC uses eight frames per video.}
 \label{tab:long}
 \centering
 \footnotesize
@@ -622,18 +705,18 @@ Fig.~\ref{fig:long} follows $U$ after every update, scored with WildDeepfake sub
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig_lambda.pdf}
-\caption{Sensitivity to the distillation weight on stream S1. Each line traces one family over $\lambda\in\{0.3,1,3,10\}$; squares show GA+LwF with weights $(\lambda_g,\lambda_l)$. The genuine-anchored frontier dominates the symmetric one at every weight.}
+\caption{Sensitivity to the distillation weight on stream S1. Each line traces one family over $\lambda_g\in\{0.3,1,3,10\}$; circles show GA+LwF with weights $(\lambda_g,\lambda_l)$. The genuine-anchored frontier dominates the symmetric one at every weight.}
 \label{fig:lambda}
 \end{figure}
 
-\textit{Weight sensitivity.}\label{sec:lambda} The weights $\lambda_g=\lambda_l=1$ were fixed in advance. Fig.~\ref{fig:lambda} varies them on stream S1. For every value of $\lambda\in\{0.3,1,3,10\}$, GA attains both a higher $U$ and a higher AA than symmetric KD with the same weight, so the genuine-anchored frontier dominates the symmetric one. A stronger GA weight trades plasticity for retention: at $\lambda=3$ GA reaches $U=88.12$ with AA 94.93, and at $\lambda=10$ it reaches 88.29 with AA 94.50. The pre-set weight is therefore conservative rather than optimal. GA alone at $\lambda=3$ improves on GA+LwF at $\lambda_g=\lambda_l=1$ in $U$, AA and gain, and GA+LwF with $\lambda_g=3$ reaches 88.25. We did not change the reported configuration on the basis of these results, which were obtained on the sealed data. Section~\ref{sec:matched} confirms the observation over five seeds with the weight selected on development data.
+\textit{Weight sensitivity (seed 0).}\label{sec:lambda} The weights $\lambda_g=\lambda_l=1$ were fixed in advance. Fig.~\ref{fig:lambda} varies them on stream S1. For every value of $\lambda_g\in\{0.3,1,3,10\}$, GA attains both a higher $U$ and a higher AA than symmetric KD with the same weight, so the genuine-anchored frontier dominates the symmetric one. A stronger GA weight trades plasticity for retention: at $\lambda_g=3$ GA reaches $U=88.12$ with AA 94.93, and at $\lambda_g=10$ it reaches 88.29 with AA 94.50. The pre-set weight is therefore conservative rather than optimal. GA alone at $\lambda_g=3$ improves on GA+LwF at $\lambda_g=\lambda_l=1$ in $U$, AA and gain, and GA+LwF with $\lambda_g=3$ reaches 88.25. We did not change the reported configuration on the basis of these results, which were obtained on the sealed data. Section~\ref{sec:matched} confirms the observation over five seeds with the weight selected on development data.
 
 \textit{Data regime.} We vary the number of videos per class and task. With five videos, no method learns much (gains between 0.11 and 0.22 points), and all methods stay close to the never-updated detector. The ordering is nevertheless preserved, with GA+LwF at 88.09. With ten videos, sequential fine-tuning learns aggressively (gain 1.67) and loses the most generalization ($U=85.64$). GA+LwF retains 87.76 while also reaching the highest AA (94.23), giving the largest advantage in the study: 2.12 points over sequential fine-tuning and 1.01 over LwF. At 25 videos the three methods reach the same AA, and GA+LwF still retains the most generalization.
 
 \subsection{Mechanism and robustness analyses}
-\textit{Loss along the stream.} Evaluating the intermediate models on the unseen panel shows that the loss is not spread evenly over the stream. The first two updates leave the unseen score unchanged or slightly higher for every method except sequential fine-tuning after DFDC-P. Most of the loss occurs at the final Celeb-DF update, where sequential fine-tuning drops from 87.87 to 86.17 and GA+LwF from 88.38 to 87.88. This agrees with the order replication: when CDF is learned before DFD (order S2), all methods lose less. The datasets that most damage generalization are thus specific, and the protection offered by GA matters most at those updates.
+\textit{Loss along the stream.} Evaluating the intermediate models on the unseen panel shows that the loss is not spread evenly over the stream. At seed 0, the first two updates leave the unseen score unchanged or slightly higher for every method except sequential fine-tuning after DFDC-P. Most of the loss occurs at the final Celeb-DF update, where sequential fine-tuning drops from 87.87 to 86.17 and GA+LwF from 88.38 to 87.88. This agrees with the order replication: when CDF is learned before DFD (order S2), all methods lose less. The measured loss therefore depends on which dataset arrives last in these streams.
 
-\textit{Representation drift.}\label{sec:drift} Across 22 runs, the angular drift $1-\cos(z,z_{\mathrm{base}})$ of genuine features relative to the initial model predicts the change in $U$ (Spearman $\rho=-0.95$), but manipulated-feature drift predicts it equally well, so drift shows that overall stability predicts retention rather than a genuine-specific mechanism, which the controls address. GA does shift the composition of the drift as intended (genuine to stream-manipulation drift ratio 0.68 against 0.75 for symmetric, random-subset and fake-only KD), and it reduces the drift of genuine faces from WildDeepfake and DeepFakeFace, which no model saw (0.088 against 0.098 and 0.060 against 0.064 relative to symmetric KD), as Section~\ref{sec:theory} requires.
+\textit{Representation drift.}\label{sec:drift} Across 22 seed-0 runs, the angular drift $1-\cos(z,z_{\mathrm{base}})$ of genuine features relative to the initial model predicts the change in $U$ (Spearman $\rho=-0.95$), but manipulated-feature drift predicts it equally well, so drift shows that overall stability predicts retention rather than a genuine-specific mechanism, which the controls address. GA does shift the composition of the drift as intended (genuine to stream-manipulation drift ratio 0.68 against 0.75 for symmetric, random-subset and fake-only KD), and it reduces the drift of genuine faces from WildDeepfake and DeepFakeFace, which no model saw (0.088 against 0.098 and 0.060 against 0.064 relative to symmetric KD). These averages describe these samples and do not estimate a uniform score-shift bound.
 
 \begin{figure}[t]
 \centering
@@ -649,9 +732,9 @@ Fig.~\ref{fig:long} follows $U$ after every update, scored with WildDeepfake sub
 \label{fig:tsne}
 \end{figure*}
 
-On the grid of last-layer patch tokens (Fig.~\ref{fig:driftmaps}), GA+LwF reduces the drift of sequential fine-tuning by a factor of four, almost uniformly. A 10-nearest-neighbor classifier separates genuine faces from unseen manipulations equally well for every model (78.3\% to 79.7\%; Fig.~\ref{fig:tsne}), so updates damage the alignment of the representation with the linear readout rather than the information it contains, consistent with Proposition~\ref{prop:auc}.
+On the grid of last-layer patch tokens (Fig.~\ref{fig:driftmaps}), GA+LwF reduces the drift observed under sequential fine-tuning. A 10-nearest-neighbor classifier separates genuine faces from unseen manipulations with similar accuracy across methods (78.3\% to 79.7\%, Fig.~\ref{fig:tsne}). This diagnostic does not identify which part of the detector causes the change in ranking.
 
-\textit{Misranked pairs.} Under its assumptions, Proposition~\ref{prop:auc} implies that an update can only misrank pairs whose margin before the update is small. In a post hoc check on the unseen panel, we took every genuine and manipulated pair that the never-updated model ranks correctly and measured how often the final model misranks it, as a function of the margin $s(u)-s(r)$ in logits before the update (Fig.~\ref{fig:margin}). Misranked pairs are confined to small margins for every method, and no pair with a margin above 8 is lost. GA+LwF loses the fewest pairs in every margin bin among the methods that learn: 3.2\% overall, against 6.4\% for LwF and 8.9\% for sequential fine-tuning.
+\textit{Misranked pairs.} Under its assumptions, Proposition~\ref{prop:auc} implies that an update can only misrank pairs whose margin before the update is small. In a post hoc check on the unseen panel, we took every genuine and manipulated pair that the never-updated model ranks correctly and measured how often the final model misranks it, as a function of the margin $s(u)-s(r)$ in logits before the update (Fig.~\ref{fig:margin}). Misranked pairs are confined to small margins for every method, and no pair with a margin above 8 is lost. GA+LwF loses the fewest pairs in every margin bin among the methods that learn: 3.2\% overall, against 6.4\% for LwF and 8.9\% for sequential fine-tuning. As with the drift correlations above, this pattern reflects general score stability across methods and does not by itself isolate a genuine-specific mechanism (which M1--M3 address).
 
 \begin{figure}[t]
 \centering
@@ -679,6 +762,7 @@ Degradations lower $U$ by 5.6 to 6.5 points on average for every model (Fig.~\re
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
+\begin{adjustbox}{max width=\columnwidth}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Method & AA$_{32}$ & ECE (test) & ECE (panel) & FPR (\%) \\
@@ -695,13 +779,14 @@ GA & 95.44 & 0.050 & 0.113 & 6.3 \\
 GA+LwF & 94.85 & 0.072 & 0.081 & 9.7 \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Ranking, decisions, calibration and cost}
 \label{sec:calib}
 AUROC measures how well a model ranks manipulated above genuine videos; deployment also depends on the decisions taken at a threshold and on whether confidence matches correctness. Rescoring the final models with all 32 frames per video changes AA by at most 0.3 points and preserves the ordering of Table~\ref{tab:main}. The never-updated model reproduces the scores of the original training run exactly (98.21 on \ffpp{} and 92.04 on Celeb-DF). Table~\ref{tab:calib} reports calibration. On the unseen panel, GA+LwF is better calibrated than sequential fine-tuning (ECE 0.081 against 0.118). On the test splits of the trained datasets, however, its calibration is worse (0.072 against 0.040), and its false-positive rate on genuine videos at threshold 0.5 is 9.7\% against 4.3\%. This is consistent with its lower plasticity: the trained datasets are learned less completely, so their operating point shifts less. Its accuracy at the fixed threshold is nevertheless the highest among the updated models (87.6\% averaged over the four test splits, against 83.3\% for sequential fine-tuning and 85.0\% for LwF), because the base task keeps its operating point.
 
-Thresholds of 0.5 are rarely used in deployment, where an operator fixes an acceptable false-positive rate instead. For each final model we therefore set the threshold at which 5\% of the pooled genuine development videos of the four trained datasets are flagged, and applied it to the test splits and to the unseen panel (Table~\ref{tab:oppoint}, 32 frames per video). On the test splits the realized false-positive rate stays close to its target (5.6\% to 7.5\%), and GA+LwF detects 81.9\% of the manipulated videos, against 83.0\% for sequential fine-tuning, 81.7\% for LwF and 86.0\% for GA alone. On the unseen panel the threshold does not transfer: every model flags between 22.5\% and 29.5\% of the genuine WildDeepfake videos (21.7\% for EWC and replay, which are not shown), and the false-positive rates on DeepFakeFace genuine images also differ between models (3.3\% to 7.4\%). At these unequal false-positive rates the detection rates of unseen forgeries do not favor GA+LwF: its threshold is the strictest on DeepFakeFace genuine images (3.3\%), and it detects the fewest unseen forgeries (58.0\% on average, against 59.9\% for sequential fine-tuning). When the threshold is instead set on each unseen dataset itself at 5\% false positives, which isolates the ranking in the low false-positive region, GA+LwF detects 57.7\% of the unseen forgeries on average over five seeds, as many as the never-updated detector (57.6\%), against 53.9\% for sequential fine-tuning, 55.6\% for LwF and 47.9\% for GPL; this comparison was added after the registration. Neither diagnostic is a deployable threshold-selection procedure under the exemplar-free constraint: the first pools genuine development videos of all earlier tasks, which an exemplar-free update does not retain, and the second uses labelled data of the evaluation domain itself, so its detection rates describe the ROC curve rather than performance achievable without target-domain calibration. The ranking advantage therefore extends to the low false-positive region of the ROC curve, but no update rule we tested keeps a threshold selected on historical data valid on new domains.
+At seed 0 we set a separate threshold for each model using the 95th percentile of scores on 611 pooled genuine development videos. Across the seven rows of Table~\ref{tab:oppoint}, mean trained-test FPR ranges from 5.6\% to 7.4\% and WildDeepfake FPR from 22.5\% to 29.5\%. At this transferred threshold, GA+LwF detects 58.0\% of unseen forgeries, compared with 61.3\% before updating and 59.9\% for sequential fine-tuning. Its FPR is 22.7\% on genuine WildDeepfake sequences and 3.3\% on genuine DeepFakeFace images. At the secondary development target of 1\% FPR, its unseen TPR is 46.5\% and its realized FPRs are 9.1\% and 1.5\%, respectively. Supplementary Section~S3 (Tables~S5--S6) reports all eleven models at both development targets and per-family five-seed ROC detection rates. In a separate post hoc ROC analysis, setting the threshold on each labelled unseen group at 5\% FPR gives mean TPR 57.7\% over five update seeds for GA+LwF, 57.6\% for the fixed base and 53.9\% for sequential fine-tuning. The two threshold rules use different calibration data. The latter requires labels in the target domain, and the former pools historical development examples unavailable to an exemplar-free updater.
 
 \begin{table}[t]
 \caption{Low false-positive operating points of the final S1 models (32 frames per video for test splits). Dev.\ threshold: flags 5\% of the pooled genuine development videos of all trained datasets (requires historical data; seed 0); test and panel TPR/FPR at that threshold, panel TPR averaged over the four unseen sets. Per-set threshold: TPR at 5\% FPR on each unseen set (requires labelled target-domain data), mean over sets and over five seeds, and for text-to-image faces (T2I).}
@@ -727,25 +812,177 @@ GA+LwF & 81.9 & 6.6 & 58.0 & 22.7 & 3.3 & 57.7 & 31.2 \\
 \end{tabular}
 \end{table}
 
-An obvious remedy is to recalibrate after each update with the only data available, those of the current task. A bias or a Platt scaling map fitted on 25 genuine and 25 manipulated Celeb-DF development videos reduces the test ECE of GA+LwF from 0.072 to 0.054 with Platt scaling, but the same map roughly doubles the ECE on the unseen panel for every model (for GA+LwF from 0.081 to 0.167), because the slope learned on the newest task, above 2 for every updated model, sharpens all scores. Recalibration on the newest data alone therefore does not transfer, and calibration after an update needs either a calibration set covering several sources or an update rule that preserves it.
+An obvious remedy is to recalibrate after each update with the only data available, those of the current task. A bias or a Platt scaling map~\cite{platt1999} fitted on 25 genuine and 25 manipulated Celeb-DF development videos reduces the test ECE of GA+LwF from 0.072 to 0.054 with Platt scaling, but the same map roughly doubles the ECE on the unseen panel for every model (for GA+LwF from 0.081 to 0.167), because the slope learned on the newest task, above 2 for every updated model, sharpens all scores. Recalibration on the newest data alone therefore does not transfer (full 10-method results in Supplementary Table~S7), and calibration after an update needs either a calibration set covering several sources or an update rule that preserves it.
 
 \textit{Computational cost.} GA and GA+LwF add one forward pass of the frozen previous model per batch: the three-task stream takes 14.9 minutes against 10.7 for sequential fine-tuning, as for LwF and symmetric KD, and peak memory rises from 5.42 to 5.50~GiB. Nothing is stored between updates and inference is unchanged, whereas replay must store raw face videos of real people.
+
+\subsection{Modern-generator updates and weight interpolation}
+\label{sec:revisionbench}
+\textit{Modern-generator screening and adaptation.} We screened four DF40~\cite{yan2024df40} generators (PixArt, SiT, SadTalker, and Wav2Lip) on identity-disjoint development data. The protocol set an eligibility ceiling of 75\% development AUROC and specified the hardest candidate as the fallback. All four scores exceeded the ceiling. SadTalker was the hardest at 78.74\% AUROC, with 36.72\% TPR at 5\% FPR (Supplementary Table~S9). We evaluated it with disjoint fit and test identities, a standalone update and an update appended to S1. Balancing the fit frame counts across genuine and manipulated videos gave 200 frames per class. The clean base scored 81.01\% on the SadTalker test split in both protocols.
+
+\begin{table*}[t]
+\caption{SadTalker test AUROC before and after adaptation, immediate gain, average forgetting on earlier tasks, and unseen-panel AUROC. Results are means and standard deviations over five update seeds. The standalone stream contains \ffpp{} and SadTalker. The appended stream adds SadTalker after the three S1 updates.}
+\label{tab:df40_r1}
+\centering
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Stream & Method & Pre-update & Post-update & Gain & AF & $U$ \\
+\midrule
+Standalone & Seq.\ FT & 81.01$\pm$0.00 & 83.82$\pm$0.98 & 2.81$\pm$0.98 & 0.14$\pm$0.47 & 87.97$\pm$0.28 \\
+ & LwF ($\lambda_l=2$) & 81.01$\pm$0.00 & 82.89$\pm$0.42 & 1.88$\pm$0.42 & 0.05$\pm$0.10 & 87.94$\pm$0.14 \\
+ & GA ($\lambda_g=3$) & 81.01$\pm$0.00 & 83.80$\pm$0.83 & 2.79$\pm$0.83 & 0.03$\pm$0.22 & 88.02$\pm$0.20 \\
+ & GA+LwF & 81.01$\pm$0.00 & 83.15$\pm$0.62 & 2.15$\pm$0.62 & 0.05$\pm$0.14 & 87.98$\pm$0.15 \\
+\midrule
+After S1 & Seq.\ FT & 66.35$\pm$1.63 & 75.08$\pm$2.09 & 8.74$\pm$1.81 & 0.43$\pm$0.30 & 87.70$\pm$0.36 \\
+ & LwF ($\lambda_l=2$) & 75.97$\pm$0.80 & 78.28$\pm$0.58 & 2.31$\pm$0.63 & 0.33$\pm$0.21 & 87.50$\pm$0.07 \\
+ & GA ($\lambda_g=3$) & 75.56$\pm$1.59 & 80.31$\pm$0.75 & 4.74$\pm$1.62 & 0.27$\pm$0.29 & 88.23$\pm$0.18 \\
+ & GA+LwF & 76.58$\pm$1.18 & 79.65$\pm$0.86 & 3.07$\pm$1.05 & 0.25$\pm$0.22 & 88.05$\pm$0.14 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
+
+With a standalone update, GA ($\lambda_g=3$) and sequential fine-tuning yielded gains of 2.79 and 2.81 AUROC points (Table~\ref{tab:df40_r1} and Fig.~\ref{fig:r1_sadtalker}). In the appended stream, the pre-update AUROC was 75.56 with GA and 66.35 with sequential fine-tuning. Both improved on the final update. GA reached 80.31 on SadTalker and 88.23 on the unseen panel, the highest mean scores among the four methods in that setting. Supplementary Table~S10 reports the test TPR at the fixed score threshold of 0.5.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_r1_sadtalker.pdf}
+\caption{Five-seed SadTalker adaptation and unseen-panel retention (Table~\ref{tab:df40_r1}). (a) SadTalker test AUROC before and after adaptation in the standalone and appended streams; sequential fine-tuning collapses by 14.7 points after S1 before adapting to SadTalker, whereas GA ($\lambda_g=3$) reaches 80.31\%. (b) Unseen-panel AUROC $U$ after adaptation.}
+\label{fig:r1_sadtalker}
+\end{figure*}
+
+\textit{Weight-space interpolation.} We adapted WiSE-FT~\cite{wortsman2022wise} by interpolating the initial trainable weights and the sequential fine-tuning weights after each stage. Development immediate gain selected $\alpha=0.50$ (0.972 points against the target of 1.0273). Across five seeds on sealed S1 tests (Table~\ref{tab:wise_r1}), GA+LwF improved $U$ by 0.72 points over WiSE-FT ($p_{\mathrm{H}}=0.0006$). Its AA difference was 0.12 points ($p_{\mathrm{H}}=0.065$). In the secondary comparison, GA ($\lambda_g=3$) improved $U$ by 0.89 points ($p_{\mathrm{H}}=0.0006$). The seed-0 interpolation scores and GA-only replications are in Supplementary Tables~S11 and S12.
+
+\begin{table}[t]
+\caption{Development-selected WiSE-FT and the archived GA settings on S1, means and standard deviations across five update seeds.}
+\label{tab:wise_r1}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & Gain & AA & ACC$_{\mathrm{FF}}$ & $U$ \\
+\midrule
+WiSE-FT & 1.65$\pm$0.70 & 94.72$\pm$0.19 & 90.49$\pm$0.63 & 87.06$\pm$0.15 \\
+GA ($\lambda_g=3$) & 1.61$\pm$0.61 & 95.15$\pm$0.19 & 93.24$\pm$0.90 & 87.95$\pm$0.18 \\
+GA+LwF & 1.31$\pm$0.41 & 94.84$\pm$0.15 & 93.18$\pm$0.71 & 87.78$\pm$0.17 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+
+\subsection{Development-tuned EWC and GPL}
+\label{sec:r1_tuned}
+The revision selected EWC and GPL settings on development data against the same 1.0273-point gain target. The chosen gains were 0.819 points for EWC and 0.923 for GPL. We then ran five sealed S1 tests per setting from the same clean checkpoint and paired their panel scores by update seed with the archived GA+LwF results. Table~\ref{tab:r1_p2} reports test gain, trained-task AUROC, base-task accuracy, and unseen-panel AUROC. Development matching leaves differences in gain on the test split.
+
+\begin{table}[t]
+\caption{Development-selected EWC and GPL on S1. Sealed test values are means and standard deviations across five update seeds. ACC$_{\mathrm{FF}}$ uses threshold 0.5.}
+\label{tab:r1_p2}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.3pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & Dev.\ gain & Test gain & AA & ACC$_{\mathrm{FF}}$ & $U$ \\
+\midrule
+GA+LwF & 1.027 & 1.31$\pm$0.41 & 94.84$\pm$0.15 & 93.18$\pm$0.71 & 87.78$\pm$0.17 \\
+Tuned EWC & 0.819 & 0.57$\pm$0.43 & 93.69$\pm$0.23 & 94.21$\pm$0.16 & 87.97$\pm$0.09 \\
+Matched-gain GPL & 0.923 & 1.58$\pm$0.59 & 94.05$\pm$0.51 & 87.91$\pm$1.59 & 86.20$\pm$0.45 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+The mean paired $U$ difference for GA+LwF was $-0.19$ points against EWC ($p_{\mathrm{H}}=0.9879$) and $+1.58$ points against GPL ($p_{\mathrm{H}}=0.0024$). These two planned comparisons use one-sided paired $t$-tests with Holm adjustment. As illustrated in Fig.~\ref{fig:r1_frontier}(a), tuned EWC achieved the highest $U$ of these three settings because the coarse decade-spaced penalty grid selected a conservative operating point that barely adapted on the test split: its mean gain was 0.57 (less than half of GA+LwF's 1.31) and its AA was 93.69, only 0.42 points above the never-updated detector (93.27 in Table~\ref{tab:seeds}), compared with 94.84 for GA+LwF and 95.15 for GA ($\lambda_g=3$), which attains essentially the same unseen score ($U=87.95$) at 1.61 gain (Table~\ref{tab:wise_r1}). Fig.~\ref{fig:r1_frontier}(b) also compares GA ($\lambda_g=3$) against GA+LwF across all five experimental settings (Supplementary Table~S12). Against matched-gain GPL, GA+LwF had higher $U$ in all five seeds, higher mean AA and higher \ffpp{} accuracy, with lower mean test gain. Supplementary Table~S16 reports the per-seed values.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_r1_frontier.pdf}
+\caption{Five-seed plasticity--retention frontier and GA-only replications. (a) Sealed S1 test gain versus unseen-panel $U$ across five seeds (Tables~\ref{tab:seeds}, \ref{tab:wise_r1}, and~\ref{tab:r1_p2}); tuned EWC sits in the low-adaptation region next to the never-updated model, whereas GA ($\lambda_g=3$) matches its unseen score at nearly three times the test gain and exceeds WiSE-FT and matched-gain GPL. (b) Unseen-panel $U$ of GA ($\lambda_g=3$) versus GA+LwF across S1, S2, S3, PE, and the nine-update stream (Supplementary Table~S12).}
+\label{fig:r1_frontier}
+\end{figure*}
+
+
+\subsection{Multi-seed mechanism controls}
+\label{sec:r1_p4}
+We repeated the random-subset and fake-only controls across five S1 update seeds. GA, random-subset KD and fake-only KD use the same feature regularization weight. Random-subset KD matches the genuine subset size within each batch. Symmetric KD applies the same penalty to all samples. Table~\ref{tab:r1_p4} compares the two controls with the archived GA and symmetric KD runs from the same initial checkpoint and update seeds.
+
+\begin{table}[t]
+\caption{Five-seed controls on the choice of feature-distillation samples in S1. AA and $U$ are means and standard deviations.}
+\label{tab:r1_p4}
+\centering\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Method & AA & $U$ \\
+\midrule
+GA ($\lambda_g=1$) & 95.29$\pm$0.14 & 87.17$\pm$0.21 \\
+Symmetric KD & 94.85$\pm$0.08 & 86.47$\pm$0.32 \\
+Random-subset KD & 94.30$\pm$0.37 & 86.48$\pm$0.63 \\
+Fake-only KD & 94.15$\pm$0.45 & 86.03$\pm$0.39 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paired differences in $U$ for GA were +0.70 points against random-subset KD ($p_{\mathrm{H}}=0.0232$), +1.15 points against fake-only KD ($p_{\mathrm{H}}=0.0009$), and +0.70 points against symmetric KD ($p_{\mathrm{H}}=0.0004$). The one-sided paired tests use Holm adjustment across the three planned contrasts. Supplementary Table~S17 reports individual seeds. All five runs per method use the same clean CLIP initialization.
+
+
+\subsection{Source pairing and label-independent crops}
+\label{sec:r1_p5}
+We evaluated two controls separately across five update seeds from the same clean initialization. Source-paired sampling matches genuine and manipulated videos by source key. Each seed had 25 of 25 matched pairs in DFDC-P and DFD, and 23 of 25 in Celeb-DF. The sampler fills the two remaining Celeb-DF slots independently within each class. In the largest-face condition, both update training and evaluation use crops selected without labels. The shared base checkpoint was trained with the original mask-assisted FF++ crops. The unseen panel uses label-independent crops in all conditions. The largest-face runs and source-paired seeds 0--3 used the L4. Source-paired seed 4 used the T4 for all four methods. Table~\ref{tab:r1_p5} also gives the archived results with independent sampling and the original crops.
+
+\begin{table}[t]
+\caption{Sampling and cropping controls on S1. Means and standard deviations are over five update seeds. ACC$_{\mathrm{FF}}$ uses threshold 0.5.}
+\label{tab:r1_p5}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & $U$ & AA & Gain & ACC$_{\mathrm{FF}}$ \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Independent, original crops}} \\
+Seq.\ FT & 85.20$\pm$0.70 & 94.84$\pm$0.26 & 2.81$\pm$1.46 & 83.07$\pm$1.27 \\
+LwF ($\lambda_l=2$) & 87.27$\pm$0.16 & 94.54$\pm$0.11 & 1.07$\pm$0.25 & 92.64$\pm$0.68 \\
+GA ($\lambda_g=3$) & 87.95$\pm$0.18 & 95.15$\pm$0.19 & 1.61$\pm$0.61 & 93.24$\pm$0.90 \\
+GA+LwF & 87.78$\pm$0.17 & 94.84$\pm$0.15 & 1.31$\pm$0.41 & 93.18$\pm$0.71 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Source-paired}} \\
+Seq.\ FT & 85.38$\pm$0.77 & 94.83$\pm$0.53 & 3.24$\pm$0.75 & 84.67$\pm$2.65 \\
+LwF ($\lambda_l=2$) & 86.78$\pm$0.76 & 94.64$\pm$0.52 & 1.43$\pm$0.19 & 92.84$\pm$0.42 \\
+GA ($\lambda_g=3$) & 87.65$\pm$0.36 & 95.24$\pm$0.30 & 2.00$\pm$0.10 & 93.47$\pm$0.37 \\
+GA+LwF & 87.36$\pm$0.51 & 94.92$\pm$0.52 & 1.56$\pm$0.45 & 93.41$\pm$0.58 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Largest-face}} \\
+Seq.\ FT & 85.30$\pm$0.79 & 93.15$\pm$0.18 & 2.50$\pm$1.21 & 82.34$\pm$2.19 \\
+LwF ($\lambda_l=2$) & 87.30$\pm$0.19 & 93.06$\pm$0.20 & 1.32$\pm$0.26 & 91.51$\pm$0.91 \\
+GA ($\lambda_g=3$) & 88.00$\pm$0.14 & 93.55$\pm$0.20 & 1.66$\pm$0.46 & 92.09$\pm$1.01 \\
+GA+LwF & 87.82$\pm$0.15 & 93.40$\pm$0.19 & 1.56$\pm$0.38 & 91.80$\pm$1.00 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Under source-paired sampling, GA+LwF differed from Seq.\ FT by +1.99 points ($p_{\mathrm{H}}=0.0006$) and from LwF by +0.58 points ($p_{\mathrm{H}}=0.0053$) in $U$. With largest-face crops, GA+LwF differed from Seq.\ FT by +2.52 points ($p_{\mathrm{H}}=0.0013$) and from LwF by +0.52 points ($p_{\mathrm{H}}=0.0003$) in $U$. The four planned contrasts use one-sided paired tests with Holm adjustment. All four differences favor GA+LwF in all five seeds. GA alone at $\lambda_g=3$ has the highest mean $U$ and AA of the four methods in each control. Supplementary Table~S18 gives the individual seed values.
 
 \section{Discussion}
 \label{sec:discussion}
 
 \subsection{Interpretation}
-For a parameter-efficient foundation detector, the representation of manipulated faces must change to accommodate a new forgery, but the representation of genuine faces need not. Unseen manipulations are implicitly compared against that genuine representation. Aligning only genuine faces, as DFWF proposed for spoofed speech, preserves it at a smaller cost in plasticity than aligning all faces. The matched controls show that the benefit is tied to the genuine class rather than to a weaker constraint, the weight sweep shows that it holds at every strength, and the comparison at matched plasticity shows that neither a stronger LwF nor a gentler fine-tuning reaches the same retention, while on S1 with the CLIP backbone alignment alone with a development-selected weight does slightly better than the combination. That an objective designed for audio transfers to visual face forgery detection, and outperforms a recent specialized visual method, suggests that the asymmetry between one shared genuine class and many manipulated classes is a property of forgery detection rather than of a modality.
+The five S1 update seeds favor GA+LwF over sequential fine-tuning and LwF in unseen-panel AUROC from this clean CLIP base. Varying feature regularization on development data also identifies a GA-only setting with slightly higher mean $U$, gain and AA than GA+LwF. At the default weight, adding LwF improves ranking and reduces gain. Both GA+LwF and GA ($\lambda_g=3$) also exceed development-selected WiSE-FT weight interpolation and development-tuned GPL in unseen-panel AUROC across all five seeds (Sections~\ref{sec:revisionbench} and~\ref{sec:r1_tuned}). Against development-tuned EWC, GA+LwF did not achieve higher $U$ ($-0.19$, $p_{\mathrm{H}}=0.9879$), because the selected EWC penalty traded away most test adaptation (0.57 gain, 93.69 AA), whereas GA ($\lambda_g=3$) matched EWC's unseen score (87.95 vs.\ 87.97) at nearly three times the test gain (1.61). The mechanism controls in Section~\ref{sec:r1_p4} favor genuine samples across five update seeds within one initialization. The advantage of GA+LwF over sequential fine-tuning and LwF persists with source pairing and with label-independent update and evaluation crops (Section~\ref{sec:r1_p5}). Drift and margin diagnostics alone cannot distinguish a genuine-specific mechanism from general feature stability.
 
 \subsection{Practical guidance}
-Retention of generalization and calibration should be measured at every update, because forgetting metrics barely register the damage. Genuine-sample alignment is a useful baseline for exemplar-free updates of LayerNorm-tuned foundation detectors in the tested setting, not a guarantee: text-to-image faces still lose performance and decision thresholds do not transfer. Its weight should be chosen on development data for the plasticity the application needs; on S1 with the CLIP backbone, alignment alone chosen this way matched or exceeded the combination with LwF.
+Report AUROC together with realized FPR and TPR on each new domain. At the development threshold targeting 5\% FPR, GA+LwF flags 22.7\% of genuine WildDeepfake sequences and detects 58.0\% of unseen forgeries across groups. Platt scaling on the last task raises its unseen ECE from 0.081 to 0.167. An operating threshold for a new domain therefore needs separate validation. For the tested CLIP stream, development-selected GA alone is a competitive operating choice for ranking and gain.
 
 \subsection{Limitations}
-Several limitations qualify these conclusions. The update objective is prior work~\cite{ma2021dfwf}; this study adds evidence about it in a new modality and regime. Retention is uneven across forgery families, and no method avoided a loss on text-to-image faces. Five seeds were run only for the main S1 comparison, all from the same GenD model, and the development-selected GA-only configuration was tested only on S1. GPL was compared through our re-implementation, with unreported settings fixed in advance. The sealed panel was re-used across extension stages, although no decision was based on it. Manipulated \ffpp{} and DFD videos were cropped with masks; with label-independent crops DFD AUROC is 4.5 to 6.6 points lower for every model, although the comparison between methods changes little. The nine-update stream draws on three datasets, all detectors are GenD variants, and the margin analysis is post hoc. Finally, GA learns the new datasets less completely than sequential fine-tuning, and its calibration on them is worse.
+The updates cover three established video datasets on which the base detector already performs well. The DF40 extension evaluates one talking-head generator at 81.01\% base test AUROC. Its development score exceeded the registered 75\% eligibility ceiling, which limits inference to generators within the range tested. Five-seed S1 comparisons share one clean base checkpoint. The order, PE and long-stream replications each use one update seed. The GA ($\lambda_g=3$) replication outside S1 uses one seed for each setting. The GPL results characterize the GenD adaptation. Fidelity on the original Xception benchmark remains unverified. The development-tuned EWC sweep used decade-spaced penalty weights whose selected setting under-adapted on the test split (0.57 gain); matching EWC to GA+LwF's test plasticity would require a finer grid between $\lambda_{\mathrm{EWC}}=10^3$ and $10^4$ (batch-count Fisher) or $10^2$ and $10^3$ (per-sample Fisher). The reused panel covers two datasets and shares its genuine images across three comparisons. The ArcFace identity audit covers the alignable genuine images in the sampled DeepFakeFace panel. The sampling and crop controls use the three original update datasets and the same clean base checkpoint. The base checkpoint itself was trained with the original FF++ crops. Label-independent test crops lower DFD AUROC by 4.5 to 6.6 points. Calibration on trained tasks and unseen text-to-image detection remain weaker than the pooled ranking result suggests.
 
 \section{Conclusion}
 
-We studied how a generalizable foundation-model deepfake detector should be updated when new manipulations appear. For GenD, few-shot updates cause little conventional forgetting but erode generalization to unseen manipulations and the calibration of the original task. Genuine-sample alignment, introduced for fake-audio detection, transfers to this setting: with logit distillation it keeps generalization on sealed unseen datasets close to that of the never-updated model while still improving the new datasets, without storing data or changing inference. Matched controls tie the effect to the genuine class; it holds over five seeds, task orders, a second encoder, degradations, matched plasticity and nine updates, and it outperforms a re-implementation of GPL. Retention is incomplete for fully synthetic faces, and calibration and thresholds after updates remain open. Future work should test streams of genuinely new generators, full-data updates and other parameter-efficient detectors.
+Sequential few-shot updates to GenD changed unseen ranking and threshold decisions even when conventional forgetting on learned tasks was small. Across five update seeds, genuine-sample alignment with LwF reduced the loss of dataset-balanced unseen AUROC relative to plain fine-tuning. Giving more weight to synthetic faces increased the estimated loss. On S1, tuning alignment alone on development gain yielded a slightly higher unseen score. The SadTalker extension shows gains after standalone and appended updates. Learning across a wider range of initially missed generators and setting transferable decision thresholds require further evidence.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

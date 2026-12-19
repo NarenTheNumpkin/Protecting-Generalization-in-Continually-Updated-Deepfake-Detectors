@@ -1,6 +1,6 @@
 <div align="center">
 
-# Protecting Generalization in Continually Updated Deepfake Detectors
+# Evaluating Genuine Sample Alignment for Protecting Cross-Dataset Generalization in Continually Updated Deepfake Detectors
 
 **Naren Medarametla, Ramineni Durga Sai Sumanth, Kowsigan M**
 
@@ -97,8 +97,11 @@ python stream.py --method realkd_lwf --seed 0 --init "$GEND_INIT_CKPT" --eval-ro
 | `replay`, `joint` | References that store data: exemplar replay, joint training |
 | `gpl` | GPL re-implementation |
 
-Use `--stream` for other task orders and `--shots` for other few-shot sizes. The analysis scripts (`analyze_*.py`, `j*_analyze.py`,
-`analysis_f.py`) produce the reported tables and statistics; `results/` holds their summaries.
+Use `--stream` for other task orders, `--shots` for other few-shot sizes, `--crop-mode largest` for label-independent
+largest-face crops, and `--paired` for source-paired few-shot sampling. Revision experiments and audits live in
+`df40_screen.py`, `wise_ft.py`, `verify_gpl_cpu.py`, `reweight_audit.py`, `audit_cdf_dff_overlap.py`, `head_drift.py`,
+`preprocess_selective.py`, `run_colab_queue.py`, and `analyze_revision_r1.py`. The analysis scripts (`analyze_*.py`,
+`j*_analyze.py`, `analysis_f.py`) produce the reported tables and statistics; `results/` holds their summaries.
 
 ## Repository structure
 
@@ -116,11 +119,11 @@ assets/        figures for this README
 ## Citation
 
 ```bibtex
-@misc{medarametla2026protecting,
-  title  = {Protecting Generalization in Continually Updated Deepfake Detectors},
-  author = {Medarametla Naren, Sumanth Ramineni Durga Sai, M Kowsigan},
+@misc{medarametla2026evaluating,
+  title  = {Evaluating Genuine Sample Alignment for Protecting Cross-Dataset Generalization in Continually Updated Deepfake Detectors},
+  author = {Medarametla, Naren and Sumanth, Ramineni Durga Sai and M, Kowsigan},
   year   = {2026},
-  note   = {Manuscript},
+  note   = {Revised manuscript},
   url    = {https://github.com/NarenTheNumpkin/Protecting-Generalization-in-Continually-Updated-Deepfake-Detectors}
 }
 ```

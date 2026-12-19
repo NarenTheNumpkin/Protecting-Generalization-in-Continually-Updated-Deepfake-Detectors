@@ -1,0 +1,313 @@
+{
+  "arcface_model": "buffalo_l/w600k_r50.onnx",
+  "elapsed_sec": 1227.2,
+  "cdf_calibration": {
+    "n_videos": 288,
+    "n_identities": 59,
+    "fit_identities": [
+      "id59",
+      "id60",
+      "id61"
+    ],
+    "same_id_pairs": 682,
+    "same_id_cos_mean": 0.6964417556963064,
+    "same_id_cos_p10": 0.5561974942684174,
+    "same_id_cos_p50": 0.7156351208686829,
+    "diff_id_pairs": 40646,
+    "diff_id_cos_mean": 0.014645919789795937,
+    "diff_id_cos_p99": 0.17573290541768075,
+    "diff_id_cos_max": 0.35454922914505005
+  },
+  "dff_reals_aligned": 996,
+  "dff_reals_dropped": 4,
+  "overlap_vs_cdf_fit_ids": {
+    "n_cdf_ids_checked": 3,
+    "n_dff_checked": 996,
+    "max_cos": 0.2439,
+    "p99_cos": 0.179,
+    "p95_cos": 0.1235,
+    "median_cos": 0.0432,
+    "by_threshold": {
+      "0.35": {
+        "n_dff_matches": 0,
+        "frac_dff": 0.0,
+        "n_cdf_ids_matched": 0,
+        "cdf_ids_matched": [],
+        "matched_dff_units": []
+      },
+      "0.45": {
+        "n_dff_matches": 0,
+        "frac_dff": 0.0,
+        "n_cdf_ids_matched": 0,
+        "cdf_ids_matched": [],
+        "matched_dff_units": []
+      },
+      "0.55": {
+        "n_dff_matches": 0,
+        "frac_dff": 0.0,
+        "n_cdf_ids_matched": 0,
+        "cdf_ids_matched": [],
+        "matched_dff_units": []
+      }
+    },
+    "top20": [
+      {
+        "dff_unit": "wiki_68_5753968_1986_02_16_2010",
+        "best_cdf_id": "id59",
+        "cos": 0.2439
+      },
+      {
+        "dff_unit": "wiki_18_9413818_1984_03_07_2012",
+        "best_cdf_id": "id60",
+        "cos": 0.2212
+      },
+      {
+        "dff_unit": "wiki_26_1705826_1959_10_06_2008",
+        "best_cdf_id": "id60",
+        "cos": 0.2191
+      },
+      {
+        "dff_unit": "wiki_64_4491264_1973_02_11_2011",
+        "best_cdf_id": "id60",
+        "cos": 0.2071
+      },
+      {
+        "dff_unit": "wiki_38_33090438_1974_08_11_2011",
+        "best_cdf_id": "id60",
+        "cos": 0.1992
+      },
+      {
+        "dff_unit": "wiki_68_31279668_1931_12_14_1954",
+        "best_cdf_id": "id59",
+        "cos": 0.1944
+      },
+      {
+        "dff_unit": "wiki_61_1916061_1951_03_25_2014",
+        "best_cdf_id": "id61",
+        "cos": 0.1897
+      },
+      {
+        "dff_unit": "wiki_70_10977170_1914_12_12_1963",
+        "best_cdf_id": "id61",
+        "cos": 0.187
+      },
+      {
+        "dff_unit": "wiki_93_23954193_1989_04_18_2015",
+        "best_cdf_id": "id61",
+        "cos": 0.1804
+      },
+      {
+        "dff_unit": "wiki_80_4076380_1976_04_16_2010",
+        "best_cdf_id": "id60",
+        "cos": 0.1804
+      },
+      {
+        "dff_unit": "wiki_40_998040_1968_07_15_2008",
+        "best_cdf_id": "id60",
+        "cos": 0.1789
+      },
+      {
+        "dff_unit": "wiki_45_6390145_1983_11_07_2009",
+        "best_cdf_id": "id59",
+        "cos": 0.1776
+      },
+      {
+        "dff_unit": "wiki_81_22630781_1951_08_06_2014",
+        "best_cdf_id": "id61",
+        "cos": 0.1767
+      },
+      {
+        "dff_unit": "wiki_24_19012824_1961_06_04_2004",
+        "best_cdf_id": "id61",
+        "cos": 0.1765
+      },
+      {
+        "dff_unit": "wiki_03_11157003_1934_06_06_2005",
+        "best_cdf_id": "id59",
+        "cos": 0.1678
+      },
+      {
+        "dff_unit": "wiki_67_3192467_1966_11_01_2014",
+        "best_cdf_id": "id59",
+        "cos": 0.1677
+      },
+      {
+        "dff_unit": "wiki_95_15989595_1987_02_11_2008",
+        "best_cdf_id": "id60",
+        "cos": 0.1638
+      },
+      {
+        "dff_unit": "wiki_20_6888620_1952_01_15_2013",
+        "best_cdf_id": "id59",
+        "cos": 0.1561
+      },
+      {
+        "dff_unit": "wiki_46_31713246_1990_10_08_2012",
+        "best_cdf_id": "id59",
+        "cos": 0.1541
+      },
+      {
+        "dff_unit": "wiki_34_43068734_2002_10_29_2015",
+        "best_cdf_id": "id60",
+        "cos": 0.154
+      }
+    ]
+  },
+  "overlap_vs_cdf_all_ids": {
+    "n_cdf_ids_checked": 59,
+    "n_dff_checked": 996,
+    "max_cos": 0.8369,
+    "p99_cos": 0.2467,
+    "p95_cos": 0.2032,
+    "median_cos": 0.1333,
+    "by_threshold": {
+      "0.35": {
+        "n_dff_matches": 3,
+        "frac_dff": 0.003,
+        "n_cdf_ids_matched": 3,
+        "cdf_ids_matched": [
+          "id26",
+          "id47",
+          "id7"
+        ],
+        "matched_dff_units": [
+          "wiki_21_277721_1973_07_26_2011",
+          "wiki_46_20913246_1984_11_22_2012",
+          "wiki_66_1817766_1981_02_17_2013"
+        ]
+      },
+      "0.45": {
+        "n_dff_matches": 3,
+        "frac_dff": 0.003,
+        "n_cdf_ids_matched": 3,
+        "cdf_ids_matched": [
+          "id26",
+          "id47",
+          "id7"
+        ],
+        "matched_dff_units": [
+          "wiki_21_277721_1973_07_26_2011",
+          "wiki_46_20913246_1984_11_22_2012",
+          "wiki_66_1817766_1981_02_17_2013"
+        ]
+      },
+      "0.55": {
+        "n_dff_matches": 3,
+        "frac_dff": 0.003,
+        "n_cdf_ids_matched": 3,
+        "cdf_ids_matched": [
+          "id26",
+          "id47",
+          "id7"
+        ],
+        "matched_dff_units": [
+          "wiki_21_277721_1973_07_26_2011",
+          "wiki_46_20913246_1984_11_22_2012",
+          "wiki_66_1817766_1981_02_17_2013"
+        ]
+      }
+    },
+    "top20": [
+      {
+        "dff_unit": "wiki_66_1817766_1981_02_17_2013",
+        "best_cdf_id": "id26",
+        "cos": 0.8369
+      },
+      {
+        "dff_unit": "wiki_46_20913246_1984_11_22_2012",
+        "best_cdf_id": "id7",
+        "cos": 0.7027
+      },
+      {
+        "dff_unit": "wiki_21_277721_1973_07_26_2011",
+        "best_cdf_id": "id47",
+        "cos": 0.6551
+      },
+      {
+        "dff_unit": "wiki_17_19939617_1978_03_19_2009",
+        "best_cdf_id": "id48",
+        "cos": 0.2947
+      },
+      {
+        "dff_unit": "wiki_28_25922228_1990_10_29_2013",
+        "best_cdf_id": "id41",
+        "cos": 0.2725
+      },
+      {
+        "dff_unit": "wiki_44_18519344_1956_09_08_2013",
+        "best_cdf_id": "id20",
+        "cos": 0.2675
+      },
+      {
+        "dff_unit": "wiki_54_7487454_1974_04_14_2013",
+        "best_cdf_id": "id40",
+        "cos": 0.2663
+      },
+      {
+        "dff_unit": "wiki_84_13618984_1972_06_22_2009",
+        "best_cdf_id": "id29",
+        "cos": 0.2625
+      },
+      {
+        "dff_unit": "wiki_02_19337202_1980_08_17_2009",
+        "best_cdf_id": "id44",
+        "cos": 0.2517
+      },
+      {
+        "dff_unit": "wiki_52_2248452_1964_04_27_2008",
+        "best_cdf_id": "id13",
+        "cos": 0.2473
+      },
+      {
+        "dff_unit": "wiki_04_12646504_1969_01_05_2000",
+        "best_cdf_id": "id56",
+        "cos": 0.2467
+      },
+      {
+        "dff_unit": "wiki_51_2312451_1975_05_20_2006",
+        "best_cdf_id": "id28",
+        "cos": 0.2454
+      },
+      {
+        "dff_unit": "wiki_68_5753968_1986_02_16_2010",
+        "best_cdf_id": "id59",
+        "cos": 0.2439
+      },
+      {
+        "dff_unit": "wiki_03_38348303_1986_05_23_2013",
+        "best_cdf_id": "id5",
+        "cos": 0.2414
+      },
+      {
+        "dff_unit": "wiki_35_37032435_1992_11_11_2014",
+        "best_cdf_id": "id12",
+        "cos": 0.2362
+      },
+      {
+        "dff_unit": "wiki_03_2740303_1974_11_03_1999",
+        "best_cdf_id": "id1",
+        "cos": 0.2362
+      },
+      {
+        "dff_unit": "wiki_83_804883_1955_04_30_2008",
+        "best_cdf_id": "id30",
+        "cos": 0.2353
+      },
+      {
+        "dff_unit": "wiki_95_16095_1942_11_27_1967",
+        "best_cdf_id": "id5",
+        "cos": 0.2325
+      },
+      {
+        "dff_unit": "wiki_55_20830055_1982_02_11_2011",
+        "best_cdf_id": "id8",
+        "cos": 0.2319
+      },
+      {
+        "dff_unit": "wiki_37_5843637_1976_08_26_2012",
+        "best_cdf_id": "id39",
+        "cos": 0.2316
+      }
+    ]
+  }
+}

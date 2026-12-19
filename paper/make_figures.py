@@ -149,8 +149,8 @@ for fam in ["featkd", "realkd"]:
     pts = sorted(((float(k), v) for k, v in S1["lambda"][fam].items()), key=lambda t: t[0])
     line(ax, [v["AA"] for _, v in pts], [v["U"] for _, v in pts], fam, label=("GA" if fam == "realkd" else "Symmetric KD"), hi=False)
     for lam, v in pts:
-        off = ((6, -20) if lam == 10 else (8, -6)) if fam == "featkd" else ((-22, -22) if lam == 10 else (6, 6))
-        ax.annotate(f"$\\lambda$={lam:g}", (v["AA"], v["U"]), textcoords="offset points", xytext=off,
+        off = ((6, -20) if lam == 10 else (8, -6)) if fam == "featkd" else ((-24, -22) if lam == 10 else (6, 6))
+        ax.annotate(f"$\\lambda_g$={lam:g}", (v["AA"], v["U"]), textcoords="offset points", xytext=off,
                     fontsize=10, color=PALETTE["grey_dark"])
 for k, v in S1["lambda"]["realkd_lwf"].items():
     ax.scatter(v["AA"], v["U"], s=110, marker="o", color=COL["realkd_lwf"], edgecolor="white", linewidth=1.2, zorder=5)
